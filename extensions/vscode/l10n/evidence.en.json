@@ -1,0 +1,17 @@
+{
+  "选区按路径或 label 定位；最终属性与 C 字段来自保存的构建，不代表当前源码块已生效。": "Selection locates a path or label. Final properties and C fields come from the saved build, not proof that current source took effect.",
+  "节点由显式路径选择；未证明当前选区对应此节点。": "Node chosen by explicit path; selection correspondence is unverified.",
+  "快照已过期：当前源码或构建已变化。显示的仍是保存的构建结果。": "Snapshot stale: source or build changed. Showing saved results.",
+  "构建时源码一致性未验证；此结果不能证明当前工作区产生了该 ELF。": "Build source correspondence unverified. This result cannot prove that the current workspace produced the ELF.",
+  "所选文件不在快照记录的输入中；仅按节点身份查阅，未确认它参与了构建。": "Selected file absent from recorded inputs. Node identity only; build participation unverified.",
+  "该节点未出现在保存的 DTS 中；可能是新增、已删除或属于其他构建，不能推断禁用原因。": "Node absent from saved DTS. It may be new, removed or from another build; its absence does not explain why.",
+  "旧快照未保存逐属性位置；可查看节点来源列表，重新提取可补充最终属性来源。": "Per-property locations missing from this legacy snapshot. Re-extract to record final assignment sources.",
+  "快照已过期：当前源码或构建与保存快照不同。字段仍来自保存的 ELF。": "Snapshot stale: current source or build differs. Fields still come from the saved ELF.",
+  "构建时源码一致性未验证：当前宏展开与旧 ELF 的关系属于候选关联。": "Build source correspondence unverified. Current expansion to historical ELF association is a candidate.",
+  "细分源码关联未通过 token 校验，仅保留整体宏关联。": "Fine-grained source mapping failed token verification. Only whole-macro association is retained.",
+  "所选宏定义未进入本次预处理条件分支。": "Selected macro definition is inactive in this preprocessing configuration.",
+  "所选宏没有输出可追踪的 C token；条件指令中的使用不在追踪范围内。": "No traceable C tokens emitted. Conditional-directive uses are outside tracing coverage.",
+  "预处理期间发现快照输入变化；ELF 字段与当前展开仅作候选关联。": "Snapshot inputs changed during preprocessing. ELF-field associations are candidates only.",
+  "recorded_build_graph_observed_inputs_match": "Build graph completed; observed inputs match (whole west exit unobserved)",
+  "build_graph_inputs_incomplete_or_changed": "Build inputs changed or were newly discovered; source correspondence unverified"
+}

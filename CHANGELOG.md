@@ -1,0 +1,26 @@
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 Albort Xue <albort.yao.xue@gmail.com> -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# Changelog
+
+## 26.0.0 — Initial Release
+
+- Inspect compiler-generated declarations and actual linked device/config/data/API values.
+- Navigate built Devicetree containment and typed C references in Hover and Details.
+- Record explicit review/build/source identities, snapshot staleness and missing baselines.
+- Create snapshots through an external Zephyr build module after successful ELF targets.
+- Support portable VS Code presentation and an optional macOS native view in one universal VSIX.
+- Use provider documents for embedded-diff Hover and retain that context for Details.
+- Preserve Windows drive-letter identity in discovery and compilation database matching.
+- Provide an installable Python package, standalone CLI, separated source/tests and reproducible
+  source-based extension packaging.
+
+- Preserve multiple anonymous struct/union members and select repeated macro definitions by source position.
+- Encode nonfinite ELF floats as `nan`/`inf`/`-inf` strings with their original type and raw bytes.
+- Keep unsaved editor changes and latest build attempts visible through Details verification.
+- Update packaged development commands for the standalone directory layout.
+- Build downloadable test packages after push/PR checks; prepare tagged OIDC publication with
+  source manifests, payload verification and distribution checksums.
+
+Native Windows Agents Changes mouse/right-click interaction remains a platform validation item.
+The project has not been published to Marketplace yet.

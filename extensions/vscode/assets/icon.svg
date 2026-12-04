@@ -1,0 +1,14 @@
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 Albort Xue <albort.yao.xue@gmail.com> -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+<title id="title">Build Lens: a faceted Z with an inspection lens</title>
+<desc id="desc">An original Z in Zephyr's purple and blue palette, with a white magnifying lens. This is not the official Zephyr logo.</desc>
+<rect width="256" height="256" rx="48" fill="#191426"/>
+<path d="M54 62H182V92L96 162H176V192H54V162L140 92H54Z" fill="#7929d2"/>
+<path d="M54 62H182L140 92H54Z" fill="#9454db"/>
+<path d="M182 62V92L96 162L54 192V162L140 92Z" fill="#af7fe4"/>
+<path d="M96 162H176V192H54Z" fill="#0070c5"/>
+<path d="M96 162H176L146 181H70Z" fill="#7dd2f7"/>
+<circle cx="179" cy="177" r="30" fill="#191426" stroke="#f4effc" stroke-width="10"/>
+<path d="M201 199L222 220" fill="none" stroke="#f4effc" stroke-width="12" stroke-linecap="round"/>
+</svg>

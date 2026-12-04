@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Albort Xue <albort.yao.xue@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+include COPYRIGHT LICENSE README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md
+include THIRD_PARTY_NOTICES.md REUSE.toml requirements.txt package.json package-lock.json
+include .gitignore
+recursive-include LICENSES *.txt
+recursive-include src *.py *.html *.yml CMakeLists.txt
+recursive-include extensions *.js *.json *.md *.svg *.png
+recursive-include native *.swift *.py
+recursive-include tools *.py
+recursive-include tests *.py *.js *.json
+recursive-include docs *.md *.rst
+recursive-include .github *.yml
+recursive-include .vscode *.json
+global-exclude __pycache__ *.py[cod] .DS_Store

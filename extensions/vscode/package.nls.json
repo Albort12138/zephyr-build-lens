@@ -1,0 +1,17 @@
+{
+  "extension.description": "Inspect build-derived macro output, devicetree nodes and linked C objects beside source.",
+  "command.previewSelection": "Inspect Build Output",
+  "command.openDetails": "Open Build Details",
+  "command.selectSnapshot": "Choose Build Snapshot…",
+  "command.selectPython": "Choose Python Interpreter…",
+  "command.closePreview": "Close Inspector",
+  "setting.snapshot": "Absolute snapshot.json path. Overrides the last chosen build snapshot.",
+  "setting.pythonPath": "Python 3.12+ interpreter with pyelftools.",
+  "setting.translationUnit": "Compiled C source used to trace a macro selected in a header.",
+  "setting.presentation": "Presentation of Open Build Details. Auto uses a VS Code floating window, with an adjacent editor fallback. Quick Look is an optional local macOS feature. Inspect Build Output uses a native source hover.",
+  "setting.hover.enabled": "Inspect a C macro definition on hover. Uses saved build artifacts and preprocessing; never builds automatically.",
+  "trust.description": "Uses the workspace compiler for preprocessing.",
+  "command.enableBuildIntegration": "Enable Build Integration…",
+  "command.disableBuildIntegration": "Disable Build Integration…",
+  "command.useIntegratedBuild": "Choose Integrated Build…"
+}

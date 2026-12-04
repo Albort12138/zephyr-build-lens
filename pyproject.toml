@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Albort Xue <albort.yao.xue@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zephyr-build-lens"
+dynamic = ["version"]
+description = "Inspect devices and macro outputs from actual Zephyr builds"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE", "COPYRIGHT", "THIRD_PARTY_NOTICES.md"]
+authors = [{name = "Albort Xue", email = "albort.yao.xue@gmail.com"}]
+dependencies = ["pyelftools>=0.32,<1", "west>=1.5,<2"]
+
+[project.optional-dependencies]
+dev = ["build>=1.2,<2", "ruff==0.14.2"]
+
+[project.scripts]
+zephyr-build-lens = "zephyr_build_lens.cli:main"
+zephyr-build-lens-integration = "zephyr_build_lens.build_integration:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "zephyr_build_lens.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["zephyr_build_lens*"]
+
+[tool.setuptools.package-data]
+zephyr_build_lens = ["resources/*.html", "zephyr/CMakeLists.txt", "zephyr/module.yml"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

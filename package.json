@@ -1,0 +1,21 @@
+{
+  "name": "zephyr-build-lens-development",
+  "version": "26.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "author": {
+    "name": "Albort Xue",
+    "email": "albort.yao.xue@gmail.com"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/vscode/*.test.js",
+    "test:portable": "python tools/test.py --portable",
+    "package:extension": "python tools/package_extension.py --development --output dist/extension"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.1"
+  }
+}

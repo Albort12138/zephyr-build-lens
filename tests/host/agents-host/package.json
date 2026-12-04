@@ -1,0 +1,20 @@
+{
+  "name": "device-preview-installed-test",
+  "publisher": "local",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.146.0"
+  },
+  "activationEvents": [
+    "*"
+  ],
+  "capabilities": {
+    "agentsWindow": {
+      "supported": true
+    }
+  },
+  "extensionDependencies": [
+    "build-lens-local.zephyr-build-lens"
+  ],
+  "main": "./activate.js"
+}

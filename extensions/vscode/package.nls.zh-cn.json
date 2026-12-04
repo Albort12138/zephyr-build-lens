@@ -1,0 +1,17 @@
+{
+  "extension.description": "在源码旁查看实际构建中的宏输出、设备树节点和链接后的 C 对象。",
+  "command.previewSelection": "查看构建输出",
+  "command.openDetails": "打开构建详情",
+  "command.selectSnapshot": "选择构建快照…",
+  "command.selectPython": "选择 Python 解释器…",
+  "command.closePreview": "关闭查看器",
+  "setting.snapshot": "snapshot.json 的绝对路径，优先于最近选择的构建快照。",
+  "setting.pythonPath": "已安装 pyelftools 的 Python 3.12+ 解释器。",
+  "setting.translationUnit": "用于追踪头文件宏的已编译 C 源文件。",
+  "setting.presentation": "构建详情的展示方式。自动模式使用 VS Code 浮窗，不支持时使用相邻编辑器。Quick Look 是可选的本地 macOS 功能。查看构建输出使用源码旁的原生悬浮卡片。",
+  "setting.hover.enabled": "悬停查看 C 宏定义。使用保存的构建产物和预处理，不会自动构建。",
+  "trust.description": "使用工作区的编译器进行预处理。",
+  "command.enableBuildIntegration": "启用构建集成…",
+  "command.disableBuildIntegration": "停用构建集成…",
+  "command.useIntegratedBuild": "选择已接入的构建…"
+}

@@ -1,0 +1,167 @@
+{
+  "name": "zephyr-build-lens",
+  "displayName": "Zephyr Build Lens",
+  "description": "%extension.description%",
+  "version": "26.0.0",
+  "publisher": "build-lens-local",
+  "author": {
+    "name": "Albort Xue",
+    "email": "albort.yao.xue@gmail.com"
+  },
+  "license": "Apache-2.0",
+  "preview": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./src/extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "%trust.description%"
+    },
+    "virtualWorkspaces": false,
+    "agentsWindow": {
+      "supported": true
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "devicePreview.previewSelection",
+        "title": "%command.previewSelection%",
+        "category": "Zephyr Build Lens"
+      },
+      {
+        "command": "devicePreview.openDetails",
+        "title": "%command.openDetails%",
+        "category": "Zephyr Build Lens"
+      },
+      {
+        "command": "devicePreview.selectSnapshot",
+        "title": "%command.selectSnapshot%",
+        "category": "Zephyr Build Lens"
+      },
+      {
+        "command": "devicePreview.selectPython",
+        "title": "%command.selectPython%",
+        "category": "Zephyr Build Lens"
+      },
+      {
+        "command": "devicePreview.closePreview",
+        "title": "%command.closePreview%",
+        "category": "Zephyr Build Lens"
+      },
+      {
+        "command": "devicePreview.enableBuildIntegration",
+        "title": "%command.enableBuildIntegration%",
+        "category": "Zephyr Build Lens"
+      },
+      {
+        "command": "devicePreview.disableBuildIntegration",
+        "title": "%command.disableBuildIntegration%",
+        "category": "Zephyr Build Lens"
+      },
+      {
+        "command": "devicePreview.useIntegratedBuild",
+        "title": "%command.useIntegratedBuild%",
+        "category": "Zephyr Build Lens"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "devicePreview.previewSelection",
+          "when": "editorTextFocus && (editorLangId == c || editorLangId == cpp || resourceExtname == .dts || resourceExtname == .dtsi || resourceExtname == .overlay) && isWorkspaceTrusted",
+          "group": "navigation@25"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Zephyr Build Lens",
+      "properties": {
+        "devicePreview.snapshot": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "%setting.snapshot%"
+        },
+        "devicePreview.pythonPath": {
+          "type": "string",
+          "default": "python3",
+          "scope": "machine",
+          "description": "%setting.pythonPath%"
+        },
+        "devicePreview.translationUnit": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "%setting.translationUnit%"
+        },
+        "devicePreview.presentation": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "quickLook",
+            "floating",
+            "editor"
+          ],
+          "default": "auto",
+          "scope": "resource",
+          "description": "%setting.presentation%"
+        },
+        "devicePreview.hover.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "%setting.hover.enabled%"
+        }
+      }
+    },
+    "keybindings": [
+      {
+        "command": "devicePreview.closePreview",
+        "key": "escape",
+        "when": "devicePreview.quickLookVisible && editorTextFocus && !suggestWidgetVisible && !inSnippetMode"
+      },
+      {
+        "command": "devicePreview.dismissBuildHover",
+        "key": "escape",
+        "when": "devicePreview.inspectPending && (editorTextFocus || editorHoverFocused)"
+      }
+    ]
+  },
+  "files": [
+    "src/*.js",
+    "README.md",
+    "PLATFORMS.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "COPYRIGHT",
+    "native/Zephyr Build Lens Quick Look.app/**",
+    "core/zephyr_build_lens/**",
+    "l10n/*.json",
+    "package.nls*.json",
+    "assets/**",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "activationEvents": [
+    "onLanguage:c",
+    "onLanguage:cpp"
+  ],
+  "icon": "assets/icon.png",
+  "keywords": [
+    "zephyr",
+    "devicetree",
+    "embedded",
+    "macro",
+    "ELF",
+    "DWARF",
+    "review"
+  ]
+}
