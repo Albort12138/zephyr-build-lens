@@ -22,7 +22,7 @@ function macroNameAt(document, position) {
 // A Hover is Markdown supplied to VS Code, not our HTML page. Retained requests have
 // random tokens, content hashes and a short lifetime so command links cannot silently
 // operate on a different editor state. This module owns the token/request lifecycle.
-function registerBuildHover({ vscode, context, query, output, readSnapshot }) {
+function registerBuildHover({ vscode, context, query, output, readSnapshot, openDetails }) {
   const t = getTranslator(vscode.env?.language);
   const records = new Map();
   let armed;
@@ -34,10 +34,20 @@ function registerBuildHover({ vscode, context, query, output, readSnapshot }) {
     a[edge].line === b[edge].line && a[edge].character === b[edge].character);
   const digest = snapshot => crypto.createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');
   const log = (event, document, extra = {}) => output.appendLine(JSON.stringify({
-    event, source: document?.uri.fsPath, scheme: document?.uri.scheme, ...extra,
+    event, time: new Date().toISOString(), source: document?.uri.fsPath, scheme: document?.uri.scheme, ...extra,
   }));
+  const settings = document => {
+    const own = vscode.workspace.getConfiguration('devicePreview', document.uri);
+    const editor = vscode.workspace.getConfiguration('editor', document.uri);
+    return { automatic: own.get('hover.enabled', true), presentation: own.get('presentation', 'auto'),
+      inspectPresentation: own.get('inspect.presentation', 'hover'),
+      editorEnabled: editor.get('hover.enabled'), editorDelay: editor.get('hover.delay'),
+      sticky: editor.get('hover.sticky') };
+  };
   const sameResource = (left, right) => left?.scheme === right?.scheme
     && (left?.scheme === 'file' ? samePath(left.fsPath, right.fsPath) : left?.toString() === right?.toString());
+  const inspectDetails = document => vscode.workspace.getConfiguration('devicePreview', document.uri)
+    .get('inspect.presentation', 'hover') === 'details';
   // Reject expired or edited-source requests before following a Hover action. This
   // only validates the saved request; it does not establish fresh whole-build provenance.
   function getRequest(token) {
@@ -103,11 +113,18 @@ function registerBuildHover({ vscode, context, query, output, readSnapshot }) {
       const selection = editor?.selection || new vscode.Selection(position, position);
       const intent = capture;
       intent.finish({ document, selection, editor });
+      // Details only needs the focused editor's source context. Complete this
+      // provider before the slow query; its cancellation cannot discard Details.
+      if (inspectDetails(document)) { intent.presented(false); return; }
       // Return the final card through this original provider invocation. Reopening
       // Hover can target another embedded editor after asynchronous focus changes.
       try {
         const entry = await intent.content;
-        if (!entry || cancellation.isCancellationRequested || !getRequest(entry.token)) return;
+        const cancelled = cancellation.isCancellationRequested;
+        const valid = !!entry && !!getRequest(entry.token);
+        log('inspect.providerReturn', document, { line: position.line + 1,
+          cancelled, hasContent: !!entry, requestValid: valid, elapsedMs: Date.now() - intent.started });
+        if (cancelled || !valid) return;
         const hover = hoverFor(entry, position);
         intent.presented(true);
         return hover;
@@ -132,6 +149,10 @@ function registerBuildHover({ vscode, context, query, output, readSnapshot }) {
       activeSource: vscode.window.activeTextEditor?.document.uri.fsPath });
     try {
       const result = await query(document, selection);
+      log('hover.providerReturn', document, { line: position.line + 1,
+        cancelled: cancellation.isCancellationRequested, hasContent: !!result,
+        generationMatches: observedGeneration === generation, documentClosed: !!document.isClosed,
+        sourceUnchanged: documentHash(document) === hash });
       if (cancellation.isCancellationRequested || observedGeneration !== generation || document.isClosed || documentHash(document) !== hash) return;
       if (!result) return new vscode.Hover(message('**Zephyr Build Lens**\n\n[' + t('Choose a build snapshot') + '](command:devicePreview.selectSnapshot) · ' + t('No build is started.')));
       log('hover.result', document, { line: position.line + 1, snapshot: result.snapshotPath,
@@ -151,7 +172,7 @@ function registerBuildHover({ vscode, context, query, output, readSnapshot }) {
   context.subscriptions.push(vscode.languages.registerHoverProvider(selectors, { provideHover }));
   // Register a callback, do not run it during activation. The callback captures the
   // selection before await, asks VS Code to show native Hover, and returns small evidence
-  // used by host tests. The explicit action never creates a Details panel.
+  // used by host tests. Details mode shares the full inspector's existing query.
   context.subscriptions.push(vscode.commands.registerCommand('devicePreview.previewSelection', async resource => {
     if (pending || capture) return;
     generation += 1;
@@ -173,7 +194,7 @@ function registerBuildHover({ vscode, context, query, output, readSnapshot }) {
       let deliver, presented;
       const content = new Promise(resolve => { deliver = resolve; });
       const shown = new Promise(resolve => { presented = resolve; });
-      const intent = { uri, finish, content, deliver, shown, presented };
+      const intent = { uri, finish, content, deliver, shown, presented, started: Date.now() };
       capture = intent;
       const timeout = setTimeout(() => finish(undefined), 2500);
       try {
@@ -212,12 +233,24 @@ function registerBuildHover({ vscode, context, query, output, readSnapshot }) {
     }
     if (generation !== observedGeneration) return;
     log('inspect.target', document, { line: selection.start.line + 1, editorExposed: !!editor,
+      settings: settings(document),
       activeSource: vscode.window.activeTextEditor?.document.uri.fsPath });
+    if (inspectDetails(document)) {
+      delivery?.deliver(undefined);
+      armed = undefined;
+      lastHover = undefined;
+      const hash = documentHash(document);
+      await vscode.commands.executeCommand('editor.action.hideHover');
+      if (generation !== observedGeneration) return;
+      return openDetails({ document, editor, selection, hash });
+    }
     const request = { document, editor, selection, delivery, hash: documentHash(document), created: Date.now(), loading: true, explicit: true };
     pending = request;
+    // Original provider delivery keeps its captured editor. Recovery commands
+    // target the active editor, which must still match after each await.
     const current = () => pending === request && !document.isClosed && documentHash(document) === request.hash
       && (!editor || sameSelection(editor.selection, selection)
-        && (uri || vscode.window.activeTextEditor === editor));
+        && ((uri && delivery) || vscode.window.activeTextEditor === editor));
     async function abandon() {
       delivery?.deliver(undefined);
       if (pending !== request) return;
@@ -258,8 +291,20 @@ function registerBuildHover({ vscode, context, query, output, readSnapshot }) {
       await display(result);
       if (delivery) {
         const shown = await delivery.shown;
-        return { presentation: shown ? 'hover' : 'dismissed', devices: result.model.devices.length,
-          snapshot: result.snapshotPath };
+        // Provider return is observable; the public API exposes no native visibility event.
+        log('inspect.delivery', document, { line: selection.start.line + 1,
+          providerReturned: shown, elapsedMs: Date.now() - delivery.started });
+        if (shown || !editor || vscode.window.activeTextEditor !== editor || !current()) {
+          return { presentation: shown ? 'hover' : 'dismissed', devices: result.model.devices.length,
+            snapshot: result.snapshotPath };
+        }
+        // Context menus and pointer movement can cancel the capture provider while
+        // Python resolves the build. Reuse its finished result only in the same
+        // active editor/selection; embedded editors without a public TextEditor
+        // cannot be safely re-targeted. Explicit dismissal invalidates current().
+        log('inspect.reopen', document, { line: selection.start.line + 1, reason: 'capture_cancelled' });
+        delivery = undefined;
+        await display(result);
       }
       // showHover returns before all native providers finish delivering content.
       // Re-focus after our content is handed back; mouse motion then cannot treat

@@ -270,6 +270,24 @@ ELF mtime 仅是文件系统元数据。旧快照缺少的构建时间不能用 
 4. 调用 Python `selection`，拿到宿主无关的查询模型。
 5. 原生 `HoverProvider` 展示紧凑结果；Open Build Details 打开完整详情。
 
+手动 Inspect 的显示方式由 `devicePreview.inspect.presentation` 控制，默认 `hover` 保留源码旁卡片。
+设为 `details` 时直接打开完整详情，查询结果不再等待原 Hover 请求交付。
+如需完全关闭 Build Lens 自动悬停，只保留手动详情，可以配置：
+
+```json
+{
+  "devicePreview.inspect.presentation": "details",
+  "devicePreview.hover.enabled": false,
+  "devicePreview.presentation": "auto"
+}
+```
+
+三个设置职责不同：`inspect.presentation` 选择手动入口，`hover.enabled` 控制自动悬停，
+`presentation` 选择详情窗口（`auto`、`floating`、`editor` 或本地 macOS 的 `quickLook`）。
+右键菜单只提供文件 URI，未提供选区；该路径仍通过短暂的 provider 调用捕获实际文档和位置，
+随后立即结束 provider，不返回 Build Lens 卡片。耗时查询和详情显示独立完成。
+命令面板能取得活动编辑器时，不需要调用 Hover。其他插件的悬浮内容仍由 VS Code 控制。
+
 固定的 `devicePreview.snapshot` 设置优先于工作区保存的选择。若切换后仍使用旧文件，
 先检查这个设置；已经打开的视图需要重新查询，不会随选择自动换成另一份证据。
 Python 当前要求 3.12+ 和 pyelftools，避免直接落到 Xcode 自带 Python 3.9。

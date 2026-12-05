@@ -40,6 +40,10 @@ and candidate associations remain visible.
 5. Hover a macro name on its `#define` line, or use **Inspect Built Output**. Use **Details** for
    the full device/reference tree. DTS nodes also support explicit inspection.
 
+To open Details directly from **Inspect Built Output**, set
+`devicePreview.inspect.presentation` to `details`. Set `devicePreview.hover.enabled` to `false`
+if you also want to disable automatic Build Lens hovers. The default manual mode remains `hover`.
+
 Windows, Linux and macOS use the same VSIX. The optional native Quick Look surface requires local
 macOS 13+; portable Hover and Details remain the primary entry points. Web VS Code is unsupported.
 See [platform requirements](extensions/vscode/PLATFORMS.md) and the

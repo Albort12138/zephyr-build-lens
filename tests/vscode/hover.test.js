@@ -27,7 +27,8 @@ function fixture() {
   };
 }
 
-function harness({ cancel = false, noSnapshot = false, queryBarrier, preview = false } = {}) {
+function harness({ cancel = false, noSnapshot = false, queryBarrier, preview = false,
+  inspectPresentation = 'hover', hoverEnabled = true } = {}) {
   let source = '#define PARENT_DEFINE(inst) \\\n static const int config_##inst = -1;\nPARENT_DEFINE(0)';
   const document = { uri: { scheme: 'file', fsPath: '/driver.c' }, getText: () => source,
     lineAt: line => ({ text: source.split('\n')[line] }) };
@@ -35,7 +36,7 @@ function harness({ cancel = false, noSnapshot = false, queryBarrier, preview = f
   const editor = { document, selection: { start: position, end: position, active: position, isEmpty: true } };
   const model = fixture();
   let snapshot = { id: 'snapshot-one', inputs: { files: { '/shared.h': 'hash' } } };
-  const calls = [], queries = [], registered = new Map(), changes = [];
+  const calls = [], queries = [], registered = new Map(), changes = [], logs = [], opened = [];
   let provider;
   let visible = false;
   const disposable = () => ({ dispose() {} });
@@ -44,7 +45,8 @@ function harness({ cancel = false, noSnapshot = false, queryBarrier, preview = f
     Hover: class { constructor(contents, range) { this.contents = [contents]; this.range = range; } },
     Range: class { constructor(...coordinates) { this.coordinates = coordinates; } },
     Selection: class { constructor(start, end) { this.start = start; this.end = end; this.isEmpty = start === end; } },
-    workspace: { isTrusted: true, getConfiguration: () => ({ get: (_, value) => value }),
+    workspace: { isTrusted: true, getConfiguration: () => ({ get: (key, value) =>
+      ({ 'inspect.presentation': inspectPresentation, 'hover.enabled': hoverEnabled })[key] ?? value }),
       onDidChangeTextDocument: fn => { changes.push(fn); return disposable(); } },
     window: { activeTextEditor: editor, visibleTextEditors: [editor], showErrorMessage: value => calls.push(['error', value]) },
     commands: { registerCommand: (name, handler) => { registered.set(name, handler); return disposable(); },
@@ -58,7 +60,8 @@ function harness({ cancel = false, noSnapshot = false, queryBarrier, preview = f
       } },
     languages: { registerHoverProvider: (_, value) => { provider = value; return disposable(); } },
   };
-  const controller = registerBuildHover({ vscode, context: { subscriptions: [] }, output: { appendLine() {} },
+  const controller = registerBuildHover({ vscode, context: { subscriptions: [] }, output: { appendLine(value) { logs.push(value); } },
+    openDetails: async request => { opened.push(request); return { presentation: 'details' }; },
     readSnapshot: async () => snapshot,
     query: async (doc, selection, options) => {
       queries.push({ doc, selection, options });
@@ -73,7 +76,7 @@ function harness({ cancel = false, noSnapshot = false, queryBarrier, preview = f
       if (noSnapshot) return;
       return { model, snapshot, snapshotPath: model.snapshot_path, hash: documentHash(doc) };
     } });
-  return { controller, registered, calls, queries, model, provider, document, position, editor, vscode,
+  return { controller, registered, calls, queries, model, provider, document, position, editor, vscode, logs, opened,
     edit(path = '/driver.c') { if (path === '/driver.c') source += '\n// edit'; changes.forEach(fn => fn({ document: { uri: { fsPath: path } } })); },
     swapSnapshot() { snapshot = { ...snapshot, id: 'snapshot-two' }; } };
 }
@@ -120,6 +123,48 @@ test('Preview queries once and shows the native hover without opening an editor 
   assert.deepEqual(pin, { focused: true, permanentPin: false });
   assert.equal(host.queries.length, 1, 'Focusing retains the existing card without reparsing or changing its anchor');
   assert.equal(host.calls.at(-1)[0], 'editor.action.showHover');
+});
+
+test('Details mode opens the palette selection without starting a native Hover or a duplicate query', async () => {
+  const host = harness({ inspectPresentation: 'details', hoverEnabled: false });
+  assert.equal((await host.registered.get('devicePreview.previewSelection')()).presentation, 'details');
+  assert.equal(host.opened.length, 1);
+  assert.equal(host.opened[0].document, host.document);
+  assert.equal(host.opened[0].selection, host.editor.selection);
+  assert.equal(host.opened[0].hash, documentHash(host.document));
+  assert.equal(host.queries.length, 0);
+  assert.equal(host.calls.filter(([name]) => name === 'editor.action.showHover').length, 0);
+  assert.equal(host.controller.getLastHover(), undefined);
+});
+
+for (const exposed of [true, false]) {
+  test(`Details context action captures the actual provider selection with editor exposed=${exposed}`, async () => {
+    const host = harness({ inspectPresentation: 'details', hoverEnabled: false });
+    if (!exposed) {
+      host.vscode.window.activeTextEditor = undefined;
+      host.vscode.window.visibleTextEditors = [];
+    }
+    assert.equal((await host.registered.get('devicePreview.previewSelection')(host.document.uri)).presentation, 'details');
+    assert.equal(host.opened.length, 1);
+    assert.equal(host.opened[0].document, host.document);
+    assert.equal(host.opened[0].selection.start.line, host.position.line);
+    assert.equal(host.queries.length, 0);
+    assert.equal(host.controller.getLastHover(), undefined);
+    assert.equal(host.calls.filter(([name]) => name === 'editor.action.showHover').length, 1);
+    // The same native command can now invoke a fresh capture, without a leaked intent.
+    await host.registered.get('devicePreview.previewSelection')(host.document.uri);
+    assert.equal(host.opened.length, 2);
+  });
+}
+
+test('Details mode follows the captured resource setting when no editor or URI is available', async () => {
+  const host = harness({ hoverEnabled: false });
+  host.vscode.window.activeTextEditor = undefined;
+  host.vscode.workspace.getConfiguration = (_, uri) => ({ get: (key, fallback) =>
+    key === 'inspect.presentation' ? uri === host.document.uri ? 'details' : 'hover' : fallback });
+  assert.equal((await host.registered.get('devicePreview.previewSelection')()).presentation, 'details');
+  assert.equal(host.opened[0].document, host.document);
+  assert.equal(host.queries.length, 0);
 });
 
 test('passive hover does not query macro bodies or prompt for missing snapshots', async () => {
@@ -403,6 +448,58 @@ test('a dismissed captured provider never reports that its final card was presen
   assert.equal(host.controller.getLastHover(), undefined);
 });
 
+test('context Inspect recovers a cancelled provider in the same active source without querying again', async () => {
+  let finish;
+  const host = harness({ queryBarrier: new Promise(resolve => { finish = resolve; }) });
+  host.editor.selection.contains = position => position === host.position;
+  const cancellation = { isCancellationRequested: false };
+  const original = host.vscode.commands.executeCommand;
+  let first = true;
+  host.vscode.commands.executeCommand = (name, ...args) => {
+    if (name === 'editor.action.showHover' && first) {
+      first = false;
+      return host.provider.provideHover(host.document, host.position, cancellation);
+    }
+    return original(name, ...args);
+  };
+  const pending = host.registered.get('devicePreview.previewSelection')(host.document.uri);
+  await new Promise(resolve => setImmediate(resolve));
+  cancellation.isCancellationRequested = true;
+  finish();
+  assert.equal((await pending).presentation, 'hover');
+  assert.equal(host.queries.length, 1);
+  assert.equal(host.controller.getLastHover().loading, false);
+  assert.match(host.controller.getLastHover().contents[0].value, /0xffffffff/);
+});
+
+for (const invalidate of ['dismiss', 'selection', 'editor']) {
+  test(`cancelled context Inspect cannot reopen after ${invalidate} changes`, async () => {
+    let finish;
+    const host = harness({ queryBarrier: new Promise(resolve => { finish = resolve; }) });
+    host.editor.selection.contains = position => position === host.position;
+    const cancellation = { isCancellationRequested: false };
+    const original = host.vscode.commands.executeCommand;
+    let first = true;
+    host.vscode.commands.executeCommand = (name, ...args) => {
+      if (name === 'editor.action.showHover' && first) {
+        first = false;
+        return host.provider.provideHover(host.document, host.position, cancellation);
+      }
+      return original(name, ...args);
+    };
+    const pending = host.registered.get('devicePreview.previewSelection')(host.document.uri);
+    await new Promise(resolve => setImmediate(resolve));
+    cancellation.isCancellationRequested = true;
+    if (invalidate === 'dismiss') await host.registered.get('devicePreview.dismissBuildHover')();
+    if (invalidate === 'selection') host.editor.selection = { start: { line: 2, character: 0 }, end: { line: 2, character: 0 } };
+    if (invalidate === 'editor') host.vscode.window.activeTextEditor = undefined;
+    const count = host.calls.length;
+    finish(); await pending;
+    assert.equal(host.controller.getLastHover(), undefined);
+    assert.equal(host.calls.slice(count).filter(([name]) => name === 'editor.action.showHover').length, 0);
+  });
+}
+
 test('source edits release a captured provider without reviving stale content', async () => {
   let finish;
   const host = harness({ queryBarrier: new Promise(resolve => { finish = resolve; }) });
@@ -413,3 +510,85 @@ test('source edits release a captured provider without reviving stale content', 
   await pending;
   assert.equal(host.controller.getLastHover(), undefined);
 });
+
+
+test('context Inspect diagnostics distinguish query success from cancelled provider delivery', async () => {
+  let finish;
+  const host = harness({ queryBarrier: new Promise(resolve => { finish = resolve; }) });
+  const cancellation = { isCancellationRequested: false };
+  const original = host.vscode.commands.executeCommand;
+  host.vscode.commands.executeCommand = (name, ...args) => name === 'editor.action.showHover'
+    ? host.provider.provideHover(host.document, host.position, cancellation) : original(name, ...args);
+  const pending = host.registered.get('devicePreview.previewSelection')(host.document.uri);
+  await new Promise(resolve => setImmediate(resolve));
+  cancellation.isCancellationRequested = true;
+  finish();
+  assert.equal((await pending).presentation, 'dismissed');
+  const events = host.logs.filter(line => line.startsWith('{')).map(line => JSON.parse(line));
+  assert.ok(events.some(event => event.event === 'inspect.result' && event.devices === 1));
+  assert.ok(events.some(event => event.event === 'inspect.providerReturn' && event.cancelled === true));
+  assert.ok(events.some(event => event.event === 'inspect.delivery' && event.providerReturned === false));
+});
+
+test('context Inspect diagnostics report provider return without asserting native visibility', async () => {
+  const host = harness();
+  await host.registered.get('devicePreview.previewSelection')(host.document.uri);
+  const events = host.logs.filter(line => line.startsWith('{')).map(line => JSON.parse(line));
+  assert.ok(events.some(event => event.event === 'inspect.providerReturn' && event.cancelled === false));
+  const delivery = events.find(event => event.event === 'inspect.delivery');
+  assert.equal(delivery?.providerReturned, true);
+  assert.equal(delivery.visible, undefined);
+});
+
+test('passive diagnostics identify cancellation after a successful query', async () => {
+  let finish;
+  const host = harness({ queryBarrier: new Promise(resolve => { finish = resolve; }) });
+  const cancellation = { isCancellationRequested: false };
+  const pending = host.provider.provideHover(host.document, host.position, cancellation);
+  cancellation.isCancellationRequested = true;
+  finish();
+  assert.equal(await pending, undefined);
+  const event = host.logs.filter(line => line.startsWith('{')).map(line => JSON.parse(line))
+    .find(event => event.event === 'hover.providerReturn');
+  assert.equal(event?.cancelled, true);
+  assert.equal(event?.hasContent, true);
+});
+
+for (const switchDuring of ['recovery-hide', 'recovery-show']) {
+  test(`editor switch during ${switchDuring} cannot retarget the prepared hover`, async () => {
+    let finish;
+    const host = harness({ queryBarrier: new Promise(resolve => { finish = resolve; }) });
+    host.editor.selection.contains = position => position === host.position;
+    const otherView = { ...host.editor };
+    const cancellation = { isCancellationRequested: false };
+    const original = host.vscode.commands.executeCommand;
+    let firstShow = true;
+    let hides = 0;
+    let switchedAt;
+    host.vscode.commands.executeCommand = async (name, ...args) => {
+      if (name === 'editor.action.showHover' && firstShow) {
+        firstShow = false;
+        return host.provider.provideHover(host.document, host.position, cancellation);
+      }
+      if (name === 'editor.action.hideHover') hides++;
+      const result = await original(name, ...args);
+      const switchNow = switchDuring === 'recovery-hide'
+        ? name === 'editor.action.hideHover' && hides === 2
+        : name === 'editor.action.showHover';
+      if (switchNow && switchedAt === undefined) {
+        host.vscode.window.activeTextEditor = otherView;
+        switchedAt = host.calls.length;
+      }
+      return result;
+    };
+    const pending = host.registered.get('devicePreview.previewSelection')(host.document.uri);
+    await new Promise(resolve => setImmediate(resolve));
+    cancellation.isCancellationRequested = true;
+    finish();
+    await pending;
+    assert.notEqual(switchedAt, undefined, 'The editor must switch at the selected await boundary');
+    assert.equal(host.calls.slice(switchedAt).filter(([name]) => name === 'editor.action.showHover').length, 0,
+      'No native Hover command may target the newly active view');
+    assert.equal(host.controller.getLastHover(), undefined);
+  });
+}

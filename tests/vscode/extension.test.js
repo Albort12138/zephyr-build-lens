@@ -8,7 +8,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function extensionHarness({ scheme = 'file', ambiguous = false, presentation = 'floating', floating = true, failMove = false, remoteName, platform = 'darwin', retainedRequest } = {}) {
+function extensionHarness({ scheme = 'file', ambiguous = false, presentation = 'floating', floating = true, failMove = false, remoteName, platform = 'darwin', retainedRequest,
+  inspectPresentation = 'hover', hoverEnabled = true, queryBarrier } = {}) {
   const commands = new Map();
   const calls = [];
   const messages = [];
@@ -25,10 +26,12 @@ function extensionHarness({ scheme = 'file', ambiguous = false, presentation = '
   const executed = [];
   let receive;
   let sourceShown = false;
+  let hoverProvider;
+  let providerCompleted = false;
   const disposable = () => ({ dispose() {} });
   const vscode = {
     env: { remoteName },
-    languages: { registerHoverProvider: disposable },
+    languages: { registerHoverProvider: (_, value) => { hoverProvider = value; return disposable(); } },
     Uri: { file: filename => ({ scheme: 'file', fsPath: filename }) },
     commands: {
       registerCommand(name, handler) { commands.set(name, handler); return disposable(); },
@@ -36,10 +39,17 @@ function extensionHarness({ scheme = 'file', ambiguous = false, presentation = '
       async executeCommand(name) {
         if (name === 'setContext') return;
         executed.push(name);
+        if (name === 'editor.action.showHover') {
+          const result = await hoverProvider.provideHover(vscode.window.activeTextEditor.document,
+            vscode.window.activeTextEditor.selection.start, { isCancellationRequested: false });
+          providerCompleted = true;
+          return result;
+        }
         if (failMove) throw new Error('move denied');
       },
     },
-    workspace: { isTrusted: true, getConfiguration: () => ({ get: key => ({ snapshot: path.resolve('/snapshot.json'), pythonPath: 'python', presentation })[key] }),
+    workspace: { isTrusted: true, getConfiguration: () => ({ get: key => ({ snapshot: path.resolve('/snapshot.json'), pythonPath: 'python', presentation,
+      'inspect.presentation': inspectPresentation, 'hover.enabled': hoverEnabled })[key] }),
       onDidChangeTextDocument: callback => { documentChanges.push(callback); return disposable(); },
       textDocuments: [],
       openTextDocument: async () => ({ lineCount: 20 }),
@@ -81,6 +91,7 @@ function extensionHarness({ scheme = 'file', ambiguous = false, presentation = '
       if (name === 'node:util') return { promisify: () => async (python, args) => {
         if (args[0] === '-c') return { stdout: JSON.stringify({ version: [3, 12, 9], pyelftools: true, executable: python }) };
         calls.push({ python, args });
+        if (args[1] === 'selection' && queryBarrier) await queryBarrier;
         if (args[1] === 'verify') return { stdout: JSON.stringify({ status: 'unchanged_since_extraction' }) };
         if (ambiguous && calls.length === 1) throw Object.assign(new Error('ambiguous'), { stderr: 'pass --node-path explicitly' });
         return { stdout: JSON.stringify(model) };
@@ -99,11 +110,11 @@ function extensionHarness({ scheme = 'file', ambiguous = false, presentation = '
     },
   });
   vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../extensions/vscode/src/extension.js'), 'utf8'), context);
-  module.exports.activate({ subscriptions: [], workspaceState: { get() {} } });
+  const api = module.exports.activate({ subscriptions: [], workspaceState: { get() {} } });
   return { commands, calls, messages, executed, panel: () => panel, panelCount: () => panelCount, receive: value => receive(value),
     sourceShown: () => sourceShown, editor: vscode.window.activeTextEditor, vscode, snapshot, panelMessages,
     change: document => documentChanges.forEach(callback => callback({ document })),
-    verify: () => timers.at(-1)() };
+    verify: () => timers.at(-1)(), api, providerCompleted: () => providerCompleted };
 }
 
 test('DTS selection opens a floating window through the documented command', async () => {
@@ -116,6 +127,38 @@ test('DTS selection opens a floating window through the documented command', asy
   assert.equal(host.panel().title, 'Zephyr Build Lens · /soc/rail');
   assert.equal(host.panel().column, 2);
   assert.deepEqual(host.executed, ['workbench.action.moveEditorToNewWindow']);
+});
+
+for (const platform of ['darwin', 'win32', 'linux']) {
+  test(`Inspect opens Details directly with automatic Hover disabled on ${platform}`, async () => {
+    const host = extensionHarness({ inspectPresentation: 'details', hoverEnabled: false,
+      presentation: 'editor', platform });
+    const result = await host.commands.get('devicePreview.previewSelection')();
+    assert.equal(result.node, '/soc/rail');
+    assert.equal(host.panelCount(), 1);
+    assert.equal(host.calls.length, 1);
+    assert.equal(host.calls[0].args[1], 'selection');
+    assert.equal(host.executed.includes('editor.action.showHover'), false);
+    assert.equal(host.panel().column, host.vscode.ViewColumn.Beside);
+  });
+}
+
+test('context Details completes its capture provider before the artifact query returns', async () => {
+  let finish;
+  const host = extensionHarness({ inspectPresentation: 'details', hoverEnabled: false,
+    presentation: 'editor', queryBarrier: new Promise(resolve => { finish = resolve; }) });
+  host.editor.selection.contains = () => true;
+  const pending = host.commands.get('devicePreview.previewSelection')(host.editor.document.uri);
+  await new Promise(resolve => setImmediate(resolve));
+  try {
+    assert.equal(host.providerCompleted(), true);
+    assert.equal(host.api.getLastHover(), undefined);
+    assert.equal(host.calls.length, 1);
+    assert.equal(host.panelCount(), 0);
+  } finally { finish(); }
+  assert.equal((await pending).node, '/soc/rail');
+  assert.equal(host.panelCount(), 1);
+  assert.equal(host.calls.length, 1);
 });
 
 test('Details verification checks source and shared-header buffers as well as disk status', async () => {

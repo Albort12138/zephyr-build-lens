@@ -102,16 +102,16 @@ function activate(context) {
   // use the same snapshot precedence, source hash and Python request protocol.
   const discoverSnapshot = registerBuildIntegration({ vscode, context, exec, corePath, output, chooseSnapshot });
   const query = createSelectionQuery({ vscode, context, exec, corePath, readSnapshot, chooseSnapshot, discoverSnapshot });
-  const hover = registerBuildHover({ vscode, context, query, output, readSnapshot });
+  const hover = registerBuildHover({ vscode, context, query, output, readSnapshot,
+    openDetails: request => openDetails(undefined, request) });
 
-  // Details are an explicit secondary view. A Hover token retains the source document
-  // independently of TextEditor availability in embedded multi-file diffs.
-  // without a token, the active editor and selection supply the request. A single pending
-  // open is allowed so two clicks cannot race to replace the shared panel.
-  context.subscriptions.push(vscode.commands.registerCommand('devicePreview.openDetails', async (token) => {
+  // Details accepts a captured Inspect request or a retained Hover token, even when
+  // embedded diffs expose no TextEditor. Without either, use the active selection.
+  // Allow one pending open so clicks cannot race to replace the shared panel.
+  async function openDetails(token, captured) {
     if (openingPreview) return;
 
-    const request = typeof token === 'string' ? hover.getRequest(token) : undefined;
+    const request = captured || (typeof token === 'string' ? hover.getRequest(token) : undefined);
     if (typeof token === 'string' && !request) return;
     const editor = request?.editor || vscode.window.activeTextEditor;
     const document = request?.document || editor?.document;
@@ -288,7 +288,8 @@ function activate(context) {
       vscode.window.showErrorMessage(`Zephyr Build Lens: ${message}`);
       return { error: message };
     } finally { openingPreview = false; }
-  }));
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('devicePreview.openDetails', token => openDetails(token)));
   return { getLastPreview: () => lastPreview, getLastHover: hover.getLastHover };
 }
 

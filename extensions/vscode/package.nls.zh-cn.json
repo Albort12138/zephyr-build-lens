@@ -8,10 +8,13 @@
   "setting.snapshot": "snapshot.json 的绝对路径，优先于最近选择的构建快照。",
   "setting.pythonPath": "已安装 pyelftools 的 Python 3.12+ 解释器。",
   "setting.translationUnit": "用于追踪头文件宏的已编译 C 源文件。",
-  "setting.presentation": "构建详情的展示方式。自动模式使用 VS Code 浮窗，不支持时使用相邻编辑器。Quick Look 是可选的本地 macOS 功能。查看构建输出使用源码旁的原生悬浮卡片。",
-  "setting.hover.enabled": "悬停查看 C 宏定义。使用保存的构建产物和预处理，不会自动构建。",
+  "setting.presentation": "构建详情的展示方式，也用于 Inspect: Presentation 为 details 时的查看构建输出。自动模式使用 VS Code 浮窗，不支持时使用相邻编辑器。Quick Look 是可选的本地 macOS 功能。",
+  "setting.hover.enabled": "鼠标悬停时自动查看 C 宏定义。关闭后仍可手动执行查看构建输出。使用保存的构建产物和预处理，不会自动构建。",
   "trust.description": "使用工作区的编译器进行预处理。",
   "command.enableBuildIntegration": "启用构建集成…",
   "command.disableBuildIntegration": "停用构建集成…",
-  "command.useIntegratedBuild": "选择已接入的构建…"
+  "command.useIntegratedBuild": "选择已接入的构建…",
+  "setting.inspect.presentation": "查看构建输出时的结果展示方式。details 跳过 Build Lens 悬浮卡片，直接按构建详情的展示设置打开完整详情。自动悬停单独控制。",
+  "setting.inspect.presentation.hover": "在源码旁显示紧凑的原生悬浮卡片（默认）。",
+  "setting.inspect.presentation.details": "直接打开完整构建详情，不显示 Build Lens 悬浮卡片。"
 }
