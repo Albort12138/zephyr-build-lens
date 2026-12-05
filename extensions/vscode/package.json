@@ -103,6 +103,17 @@
           "scope": "resource",
           "description": "%setting.translationUnit%"
         },
+        "devicePreview.inspect.presentation": {
+          "type": "string",
+          "enum": ["hover", "details"],
+          "enumDescriptions": [
+            "%setting.inspect.presentation.hover%",
+            "%setting.inspect.presentation.details%"
+          ],
+          "default": "hover",
+          "scope": "resource",
+          "description": "%setting.inspect.presentation%"
+        },
         "devicePreview.presentation": {
           "type": "string",
           "enum": [

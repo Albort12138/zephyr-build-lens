@@ -3,6 +3,13 @@
 
 # Changelog
 
+## Unreleased
+
+- Allow Inspect Build Output to open Details directly with `devicePreview.inspect.presentation`;
+  keep automatic Hover and the Details window selection independently configurable.
+- Recover cancelled manual Hover delivery once when the same active editor, selection and source
+  remain valid, and report query completion separately from provider delivery in diagnostics.
+
 ## 26.0.0 — Initial Release
 
 - Inspect compiler-generated declarations and actual linked device/config/data/API values.

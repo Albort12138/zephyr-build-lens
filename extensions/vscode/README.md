@@ -4,7 +4,7 @@
 # Zephyr Build Lens
 
 Hover a C macro definition name, or select part of its body and right-click
-**Inspect Build Output**. The primary preview is a native source-adjacent VS Code hover.
+**Inspect Build Output**. By default the preview is a native source-adjacent VS Code hover.
 It shows the selected build snapshot's device/config/data objects, linked references and DTS
 identity. It creates no editor tab, floating window or native helper process.
 
@@ -12,9 +12,38 @@ Values come from saved ELF/DWARF. Data is the ELF initializer, not live RAM. Fun
 macro expressions are current-source preprocessing, labelled separately from saved ELF evidence.
 Unverified historical artifacts remain candidates; they are not presented as proof of a current build.
 
+## Choose Hover or direct Details
+
+`devicePreview.inspect.presentation` controls the manual **Inspect Build Output** action:
+
+| Value | Result |
+| --- | --- |
+| `hover` (default) | Compact native card beside the source. |
+| `details` | Open the full Details inspector directly, without a Build Lens hover card. |
+
+To use manual Details without automatic Build Lens hovers:
+
+```json
+{
+  "devicePreview.inspect.presentation": "details",
+  "devicePreview.hover.enabled": false,
+  "devicePreview.presentation": "auto"
+}
+```
+
+`devicePreview.presentation` selects the Details surface: `auto`, `floating`, `editor`, or
+local macOS `quickLook`. Both settings are available at workspace/folder scope. Disabling automatic
+Hover does not disable the manual action. Direct Details runs the same validated selection query
+once; it does not wait for a long-lived Hover provider to deliver the result.
+
+The Command Palette uses the active editor directly. A context-menu action supplies only a URI,
+so the extension briefly asks the native provider for the focused editor's document and position.
+In Details mode that provider returns before the artifact query; no Build Lens card is returned.
+Other extensions' native hovers are still controlled by VS Code.
+
 ## Inspect response stages
 
-Explicit Inspect first shows saved build identity. Repeated queries for the same source,
+In Hover mode, explicit Inspect first shows saved build identity. Repeated queries for the same source,
 selection and snapshot can show the previous output immediately, labelled as pending
 revalidation. The current compiler/input/review checks still run; the final result replaces
 that card. Previous function text is labelled as previous preprocessing. Details links become
@@ -92,9 +121,9 @@ manifest platform restrictions. A prebuilt universal helper can also be supplied
 3. In a C source editor or the modified side of a diff, hover the name in `#define NAME(...)`.
    Alternatively select lines within the definition and right-click **Inspect Build Output**.
    In DTS/overlay files, place the cursor inside the node and use the same action.
-4. Explicit Inspect opens a focused **Resolving build output…** card before starting the artifact
-   query, then replaces it with the result and focuses it again. The macro anchor covers the full
-   definition. Cancel/Escape discards pending results; moving the source selection or editing source
+4. With `devicePreview.inspect.presentation: hover`, explicit Inspect opens a focused
+   **Resolving build output…** card before starting the artifact query, then replaces it with the result and focuses it again. The macro anchor covers the full
+   definition. The Cancel action discards pending results; moving the source selection or editing source
    prevents a late result from reopening at another cursor. Passive Hover keeps its normal behavior.
    The hover groups emitted declarations by invocation, preserving function/object order. DTS
    labels and paths identify the corresponding devices. Actual fields use hexadecimal values.
@@ -104,7 +133,8 @@ manifest platform restrictions. A prebuilt universal helper can also be supplied
    dismiss the hover on scrolling, clicking source or leaving the editor. Escape dismisses it.
    Changes to a tracked source document dismiss the invalidated card.
 6. **Details**, or **Zephyr Build Lens: Open Build Details**, explicitly opens the existing
-   detailed inspector. `devicePreview.presentation` controls this secondary surface only.
+   detailed inspector. `devicePreview.presentation` controls the Details surface, whether opened
+   from Hover or directly by Inspect.
    Its Devicetree tree, macro/dts/device/config/data/api views, references, raw evidence, full build
    identity and source-selection highlighting remain available.
 
@@ -292,9 +322,10 @@ the result for historical source.
 
 The editor context menu supplies a document URI but no selection. **Inspect Built Output** asks
 the focused native editor to invoke Hover and captures its document and position before querying.
-The final result returns through that same provider invocation, preserving the embedded editor
-anchor without hiding and reopening the card. This path waits for query validation before
-returning the card; ordinary editor Inspect can show provisional results while validation runs.
+In Hover mode the final result returns through that same provider invocation, preserving the
+embedded editor anchor. If it was cancelled, an unchanged selection in the same active public
+TextEditor can reopen the prepared result once; editors without a public TextEditor are not
+retargeted. This path waits for query validation before returning the card; ordinary editor Inspect can show provisional results while validation runs.
 If the host supplies no matching provider context, Inspect reports that limitation rather than
 using another active editor. Command Palette invocation uses the active editor when available.
 
