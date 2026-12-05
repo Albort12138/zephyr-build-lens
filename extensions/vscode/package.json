@@ -2,7 +2,7 @@
   "name": "zephyr-build-lens",
   "displayName": "Zephyr Build Lens",
   "description": "%extension.description%",
-  "version": "26.0.0",
+  "version": "26.0.1",
   "publisher": "build-lens-local",
   "author": {
     "name": "Albort Xue",

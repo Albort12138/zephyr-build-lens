@@ -56,7 +56,7 @@ test('all manifest messages have English and Chinese entries; test package ident
   assert.equal(manifest.displayName, 'Zephyr Build Lens');
   assert.equal(manifest.name, 'zephyr-build-lens');
   assert.equal(manifest.publisher, 'build-lens-local');
-  assert.equal(manifest.version, '26.0.0');
+  assert.equal(manifest.version, '26.0.1');
   assert.equal(manifest.preview, true);
   assert.equal(manifest.icon, 'assets/icon.png');
 });

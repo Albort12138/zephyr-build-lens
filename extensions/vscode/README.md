@@ -79,11 +79,11 @@ returns in directives-only output; these previously shifted macro definition lin
 and caused Inspect to report zero invocations. Token equality checks remain required.
 Existing snapshots can be reused; this correction does not require a rebuild.
 
-## One installer, three desktop platforms (26.0.0)
+## One installer, three desktop platforms (26.0.1)
 
-Install `zephyr-build-lens-26.0.0-universal.vsix` on Windows, Linux or macOS. The VSIX has no
+Install `zephyr-build-lens-26.0.1-universal.vsix` on Windows, Linux or macOS. The VSIX has no
 TargetPlatform restriction. Hover, DTS/object inspection, language selection and full details share
-one implementation. The bundled Python core is 26.0.0; snapshot schema remains version 1.
+one implementation. The bundled Python core is 26.0.1; snapshot schema remains version 1.
 
 - `auto`: VS Code floating details, with an adjacent-editor fallback on hosts without that command.
 - `quickLook`: opt-in local macOS 13+ panel, with both Intel and Apple Silicon code in the same VSIX.
@@ -343,7 +343,7 @@ placement or reproduce every host's Agents Changes UI.
 
 ## Structure and language
 
-The test package is **Zephyr Build Lens 26.0.0** with extension ID
+The test package is **Zephyr Build Lens 26.0.1** with extension ID
 `build-lens-local.zephyr-build-lens`. Before installing it, uninstall the old
 `device-preview-local.zephyr-device-preview` package to avoid duplicate commands.
 The renamed extension may need its build snapshot selected once. Existing snapshot files

@@ -3,7 +3,7 @@
 
 # Packaging and publication
 
-Version: 26.0.0. License: Apache-2.0. Author: Albort Xue <albort.yao.xue@gmail.com>.
+Target version: 26.0.1. License: Apache-2.0. Author: Albort Xue <albort.yao.xue@gmail.com>.
 The checkout retains the local test identity `build-lens-local.zephyr-build-lens`.
 Public identity is supplied when assembling a release. Packaging never publishes by itself.
 
@@ -16,10 +16,10 @@ The macOS helper contains arm64 and x86_64 slices; the VSIX has no platform targ
 
 In GitHub, open **Actions → Test packages → successful run → Artifacts**. Download the artifact
 named `zephyr-build-lens-COMMIT-RUN-ATTEMPT`, unzip it, and install
-`extension/zephyr-build-lens-26.0.0-universal.vsix` with **Install from VSIX** or:
+`extension/zephyr-build-lens-26.0.1-universal.vsix` with **Install from VSIX** or:
 
 ```sh
-code --install-extension path/to/extension/zephyr-build-lens-26.0.0-universal.vsix --force
+code --install-extension path/to/extension/zephyr-build-lens-26.0.1-universal.vsix --force
 ```
 
 Each artifact includes `build-info.json` (commit/run/time), `source-manifest.json` (source hashes),
@@ -74,7 +74,8 @@ older documentation may still show December 1, 2026. OIDC avoids depending on th
 
 ## Release flow
 
-Keep 26.0.0 for the first public release. Subsequent Marketplace releases require a new version.
+Version 26.0.0 is the initial public release. This update targets 26.0.1.
+Every subsequent Marketplace release requires a new version; do not reuse an existing version tag.
 Update the Python `__version__`, extension manifest, development `package.json` and npm lockfile
 consistently. `preview: true` affects the listing and is separate from the pre-release update channel.
 
@@ -85,7 +86,7 @@ python tools/package_extension.py --publisher YOUR-PUBLISHER \
   --repository https://github.com/YOUR-OWNER/zephyr-build-lens --output dist/extension
 ```
 
-When ready to publish, commit the reviewed source, create `v26.0.0` at that commit, and push the tag
+When ready to publish, commit the reviewed source, create `v26.0.1` at that commit, and push the tag
 to the actual remote. **Pushing a `v*` tag triggers publication.** The Release workflow validates
 Publisher configuration, tag/version agreement and clean source, runs all tests, builds once,
 then downloads and verifies those exact bytes before `vsce publish --oidc --packagePath ...`.

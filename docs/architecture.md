@@ -55,7 +55,7 @@ callback; a host that does not provide one receives a diagnostic, not another fi
 
 Snapshot schema identifiers remain `zephyr-device-preview/1` and related legacy identifiers.
 Settings and commands retain `devicePreview.*` for compatibility; product/repository naming is
-Zephyr Build Lens. Package and extension release versions are 26.0.0.
+Zephyr Build Lens. Package and extension release versions are 26.0.1.
 
 Compiler output establishes expanded declarations and associations; saved ELF supplies typed values.
 Current function text is not substituted for saved binary behavior. `data` is an initializer, not

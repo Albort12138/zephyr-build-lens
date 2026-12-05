@@ -3,7 +3,7 @@
 
 # Zephyr Build Lens 代码学习入口
 
-适用：插件 26.0.0、Python 核心 26.0.0、快照 schema `zephyr-device-preview/1`。
+适用：插件 26.0.1、Python 核心 26.0.1、快照 schema `zephyr-device-preview/1`。
 本文按实际源码组织，面向会 Python、尚未学习 JavaScript 的读者。
 代码中的英文注释说明职责、数据与限制；中文文档解释语法和完整调用过程。
 
@@ -43,7 +43,7 @@ flowchart LR
   J --> W[可选 Webview 详情]
 ```
 
-插件显示名为 Zephyr Build Lens，测试版本统一为 26.0.0，安装 ID 为
+插件显示名为 Zephyr Build Lens，测试版本统一为 26.0.1，安装 ID 为
 `build-lens-local.zephyr-build-lens`。替换早期测试包时先卸载
 `device-preview-local.zephyr-device-preview`，再安装新包并按需重新选择 snapshot。
 源码包名为 `zephyr_build_lens`；快照 schema `zephyr-device-preview/1` 以及
