@@ -3,7 +3,7 @@
 
 # Changelog
 
-## Unreleased
+## 26.0.1
 
 - Allow Inspect Build Output to open Details directly with `devicePreview.inspect.presentation`;
   keep automatic Hover and the Details window selection independently configurable.

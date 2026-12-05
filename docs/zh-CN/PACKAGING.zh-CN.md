@@ -3,7 +3,7 @@
 
 # 插件生成、调试与打包
 
-版本为 26.0.0。当前项目是独立源码仓库；插件目录、Python 包和构建运行时各有明确布局。
+版本为 26.0.1。当前项目是独立源码仓库；插件目录、Python 包和构建运行时各有明确布局。
 本地打包不会上传代码、创建 GitHub Release 或发布 Marketplace。
 
 ## 1. 先理解三个环境
@@ -154,7 +154,7 @@ VSIX 包含同一份 Python 源码以及编辑器和可选原生展示。两种�
 
 - 每次 branch push、PR 和手动运行 **Test packages**，先在 Windows/Linux/macOS 测试，再在 macOS
   生成同一个 universal VSIX。下载入口为 **Actions → Test packages → 对应运行 → Artifacts**。
-- 解压后安装 `extension/zephyr-build-lens-26.0.0-universal.vsix`。产物保留 30 天，附带
+- 解压后安装 `extension/zephyr-build-lens-26.0.1-universal.vsix`。产物保留 30 天，附带
   `build-info.json`、`source-manifest.json` 和 `SHA256SUMS`，可以核对提交与源码内容。
 - `tools/release.py bundle` 检查 VSIX/wheel/sdist 中的 Python 核心与当前源码相同，并打包 Git
   已跟踪或已暂存的源码路径。development 模式允许未提交内容并标记 dirty；release 模式拒绝。

@@ -3,7 +3,7 @@
 
 # Zephyr Build Lens 实现原理：从构建产物到源码旁的预览
 
-适用当前源码：扩展 26.0.0，Python 核心 26.0.0。
+适用当前源码：扩展 26.0.1，Python 核心 26.0.1。
 本文关注各个模块为什么存在、输入输出是什么，以及证据能证明到哪里。
 前置阅读：[JS 语法导读](JAVASCRIPT.zh-CN.md)。打包另见 [PACKAGING](PACKAGING.zh-CN.md)。
 

@@ -3,7 +3,7 @@
 
 # One universal installer
 
-Release 26.0.0 uses **one file**, `zephyr-build-lens-26.0.0-universal.vsix`, for desktop VS Code on
+Release 26.0.1 uses **one file**, `zephyr-build-lens-26.0.1-universal.vsix`, for desktop VS Code on
 Windows, Linux and macOS. Install it through **Extensions: Install from VSIX**. No platform-specific
 download, native rebuild or separate macOS extension is required. It is a desktop extension using
 local processes; VS Code for the Web is outside this platform contract.
@@ -19,7 +19,7 @@ local processes; VS Code for the Web is outside this platform contract.
 - English default/fallback and Simplified Chinese selected from VS Code's display language.
 
 The extension identity and `devicePreview.*` settings remain compatible with previous versions.
-Installing the universal VSIX upgrades the same extension. The core version is 26.0.0; saved snapshot
+Installing the universal VSIX upgrades the same extension. The core version is 26.0.1; saved snapshot
 schema is unchanged. Old snapshots keep their original evidence and version information.
 
 ## Optional macOS feature in the same package
