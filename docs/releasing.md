@@ -101,7 +101,30 @@ restrict the release trigger to `workflow_dispatch` in the reviewed source befor
 
 A Marketplace success followed by a GitHub Release failure is a partial release. Re-run only the
 failed GitHub Release job while the artifact is retained; do not re-publish the same Marketplace
-version. A rejection by Marketplace requires reading its job error and correcting the actual
+version. The GitHub upload step reuses an existing release, preserves its notes, and uploads only
+missing assets. Existing assets must have identical SHA-256 digests; conflicting assets stop the
+upload without overwriting anything. A partially uploaded release can therefore be resumed.
+For a new release, initial assets are passed to `gh release create` so the CLI uploads them to a
+draft before publishing. This also supports repositories with release immutability enabled.
+An already published immutable release cannot accept missing assets; the uploader reports that
+condition instead of attempting to modify it.
+
+When recovering a tag whose workflow still uses unconditional `gh release create`, re-running that
+old job uses the old code and will fail again. Download the original run's package artifact and use
+the fixed uploader with a separate clean checkout of the original tag:
+
+```sh
+python tools/publish_github_release.py --root /path/to/clean-tag-checkout \
+  --directory /path/to/original-artifact --publisher YOUR-PUBLISHER \
+  --repository YOUR-OWNER/zephyr-build-lens --ref refs/tags/v26.0.1 \
+  --commit ORIGINAL-TAG-COMMIT --dry-run
+```
+
+The dry run verifies the entire distribution and checks existing release assets without uploading.
+Remove `--dry-run` only when ready to add the missing assets. Do not rebuild the original artifact,
+move the tag, delete the existing release, or rerun Marketplace publication to recover this step.
+
+A rejection by Marketplace requires reading its job error and correcting the actual
 identity, policy or package issue. Missing Publisher configuration stops before tests/package/upload.
 
 Uninstall the local test extension before testing the public identity to avoid two Hover providers.
