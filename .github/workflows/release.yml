@@ -120,5 +120,4 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           VERSION: ${{ needs.preflight.outputs.version }}
         run: |
-          python tools/release.py verify --directory dist --publisher "$PUBLISHER" --repository "$REPOSITORY" --ref "$GITHUB_REF" --commit "$GITHUB_SHA"
-          gh release create "$GITHUB_REF_NAME" dist/extension/*.vsix dist/*.whl dist/*.tar.gz dist/*-source.zip dist/*.json dist/SHA256SUMS --verify-tag --title "Zephyr Build Lens $VERSION" --generate-notes
+          python tools/publish_github_release.py --directory dist --publisher "$PUBLISHER" --repository "$REPOSITORY" --ref "$GITHUB_REF" --commit "$GITHUB_SHA"

@@ -24,7 +24,7 @@ def main():
         str(ROOT / "src"), str(ROOT / "tests/python"), environment.get("PYTHONPATH"),
     ]))
     if args.portable:
-        suite = ["test_release", "test_build_integration", "test_cross_platform", "test_macro_trace",
+        suite = ["test_release", "test_release_upload", "test_build_integration", "test_cross_platform", "test_macro_trace",
                  "test_device_preview.ReviewContract", "test_device_preview.PresentationContract"]
         command = [sys.executable, "-m", "unittest", "-v", *suite]
     else:
