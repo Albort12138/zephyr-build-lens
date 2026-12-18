@@ -10,8 +10,8 @@
 const vscode = acquireVsCodeApi();
 const topology = buildTopology(M.all_devices || M.devices, M.devices.map(d => d.id));
 const isDts = M.kind === 'dts_node';
-let selected = M.selected_path || M.devices[0]?.node?.path;
-let tab = isDts ? 'node' : 'macro';
+let selected = M.focus_path || M.selected_path || M.devices[0]?.node?.path;
+let tab = M.focus_path || M.focus_object ? 'device' : isDts ? 'node' : 'macro';
 let sourceSelection;
 let editorInputsChanged = Boolean(M.editor_inputs_changed);
 let freshness = M.freshness;
@@ -109,14 +109,46 @@ function rows(value, prefix = '') {
     value.kind === 'pointer' ? esc(value.address) + ' <small>' + esc(value.unresolved || '') + '</small>' :
     '<details><summary>' + esc(value.kind || 'unresolved') +
     (value.kind === 'union' ? t(" · union views; active member unknown") : '') + '</summary><pre>' + pretty(value) + '</pre></details>';
-  return '<tr><td>' + esc(prefix || '(value)') + '</td><td>' + esc(value.type) + '</td><td>' + content + '</td></tr>';
+  const deps = value.ref && M.objects[value.ref]?.dependencies;
+  return '<tr><td>' + esc(prefix || '(value)') + '</td><td>' + esc(value.type) + '</td><td>' + content + '</td></tr>' +
+    (deps ? '<tr><td colspan="3">' + dependencyDetails(M.objects[value.ref]) + '</td></tr>' : '');
+}
+
+// The core owns grouping and handle resolution; render only recorded links.
+function dependencyDetails(object) {
+  const deps = object?.dependencies;
+  if (!deps) return '';
+  const labels = { required: 'Direct Dependencies', injected: 'Injected Dependencies', supported: 'Supported' };
+  let result = '<section class="deps" aria-label="' + esc(t('Device dependencies')) + '"><h3>' +
+    esc(t('Device dependencies')) + '</h3><p class="meta">' + esc(t('Linked handles · not DTS ordinals')) + '</p>';
+  if (deps.dynamic) result += '<p class="warning">' + esc(t('Dynamic dependencies · image initializer only')) + '</p>';
+  if (deps.status !== 'resolved') result += '<p class="warning">' + esc(t('Dependency groups unresolved')) + '</p>';
+  else result += deps.groups.map(group => '<section class="deps-group deps-' + esc(group.kind) + '">' +
+    '<h3>' + esc(t(labels[group.kind] || group.kind)) + ' <span class="deps-count">' + group.items.length + '</span></h3>' +
+    (group.items.length ? group.items.map(item => {
+      const raw = '0x' + item.handle.toString(16).padStart(4, '0');
+      const target = item.path ? '<button class="reference" data-deps-node="' + esc(item.path) + '">' + esc(item.path) + '</button>' : item.device ? link(item.device) :
+        '<span class="meta">' + esc(t(item.handle === 0 ? 'Reserved slot' : 'Unresolved handle')) + '</span>';
+      return '<div class="deps-entry"><code class="deps-handle">[' + item.index + '] ' + item.handle +
+        ' <small>' + esc(raw) + '</small></code><div>' + (item.handle === 0 ? '<code>DEVICE_HANDLE_NULL</code> · ' : '') +
+        target + (item.path && item.device ? '<br><small>' + link(item.device) + '</small>' : '') + '</div></div>';
+    }).join('') : '<p class="meta">' + esc(t('Empty group')) + '</p>') + '</section>').join('');
+  result += '<p class="deps-markers"><code>Z_DEVICE_DEPS_SEP = -32768 (0x8000)</code> · ' +
+    '<code>Z_DEVICE_DEPS_ENDS = 32767 (0x7fff)</code></p>';
+  const generated = deps.generated_source;
+  if (generated?.status === 'matched') result += '<details><summary>' + esc(t('Generated array · matches linked ELF')) +
+    '</summary>' + sourceLink(generated.source) + '<pre>' + esc(generated.declaration) + '</pre></details>';
+  else result += '<p class="warning">' + esc(t(generated?.status === 'mismatch' ?
+    'Generated array differs from linked ELF' : 'Generated device_deps.c unavailable')) + '</p>';
+  return result + '</section>';
 }
 
 function inspect(object) {
   if (!object) return t("<p>Object unresolved.</p>");
   return '<h3>' + esc(object.symbol) + ' · ' + esc(object.value?.type || 'unresolved') + '</h3>' +
     (object.source ? sourceLink(object.source) : '') + t("<p class=\"meta\">Address ") + esc(object.address) +
-    ' · ' + object.size + t(" bytes</p><table><thead><tr><th>Field</th><th>Type</th><th>Value / reference</th></tr></thead><tbody>") +
+    ' · ' + object.size + t(" bytes</p>") + dependencyDetails(object) +
+    t("<table><thead><tr><th>Field</th><th>Type</th><th>Value / reference</th></tr></thead><tbody>") +
     rows(object.value) + t("</tbody></table><details><summary>Full structure · hexadecimal integers</summary><pre>") + pretty(object) + '</pre></details>';
 }
 
@@ -380,8 +412,9 @@ document.addEventListener('click', event => {
   } else if (button.dataset.nodeObject) {
     selected = button.dataset.nodeObject; tab = button.dataset.role; unmappedSelection = undefined;
     renderTree(); renderDetail();
-  } else if (button.dataset.node) {
-    selected = button.dataset.node; unmappedSelection = undefined;
+  } else if (button.dataset.node || button.dataset.depsNode) {
+    selected = button.dataset.depsNode || button.dataset.node; unmappedSelection = undefined;
+    if (button.dataset.depsNode) tab = 'dts';
     if (!topology.visible.has(selected)) scope = 'all';
     for (let node = topology.nodes.get(selected); node; node = topology.nodes.get(node.parent)) expanded.add(node.path);
     renderTree(); renderDetail();
@@ -395,7 +428,10 @@ document.addEventListener('click', event => {
     selected = undefined; unmappedSelection = button.dataset.unmapped; tab = 'device'; renderDetail();
   } else if (button.dataset.object) {
     const object = M.objects[button.dataset.object];
-    if (object) $('object-detail').innerHTML = inspect(object);
+    if (object) {
+      $('object-detail').innerHTML = inspect(object);
+      $('object-detail').scrollIntoView?.({ block: 'start', behavior: 'auto' });
+    }
   } else if (button.dataset.source) {
     vscode.postMessage({ type: 'source', path: button.dataset.source, line: Number(button.dataset.line) });
   }
@@ -440,6 +476,9 @@ window.addEventListener('message', event => {
 });
 
 renderTree(); renderDetail();
+if (M.focus_object && M.objects[M.focus_object] && $('object-detail')) {
+  $('object-detail').innerHTML = inspect(M.objects[M.focus_object]);
+}
 renderFreshness();
 if (M.selection.start) focusSource({ path: M.selection.file, start: M.selection.start, end: M.selection.end }, false);
 vscode.postMessage({ type: 'ready', tree: [...document.querySelectorAll('li[data-path]')].map(item =>

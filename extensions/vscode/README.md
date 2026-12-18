@@ -343,6 +343,17 @@ placement or reproduce every host's Agents Changes UI.
 
 ## Structure and language
 
+With `CONFIG_DEVICE_DEPS=y`, the device structure expands `deps` into three highlighted
+groups: **Direct Dependencies** (blue), **Injected Dependencies** (orange), and **Supported**
+(green). Each entry retains its array index and numeric handle, with links to the saved DTS
+node and linked device object. Handles index the final device array; they are not DTS ordinals.
+`Z_DEVICE_DEPS_SEP`, `Z_DEVICE_DEPS_ENDS`, and reserved `DEVICE_HANDLE_NULL` slots remain explicit.
+The generated `zephyr/device_deps.c` declaration is available with its source location when it
+matches the linked array. Missing or mismatched generated source is marked separately. Dynamic
+dependencies show only the image initializer. Hover keeps the group labels and target links;
+Details provides the full highlighted view. Re-extract an existing build to add this evidence
+to an older snapshot; no firmware rebuild is required.
+
 The test package is **Zephyr Build Lens 26.0.1** with extension ID
 `build-lens-local.zephyr-build-lens`. Before installing it, uninstall the old
 `device-preview-local.zephyr-device-preview` package to avoid duplicate commands.

@@ -34,6 +34,7 @@ from .evidence import (
     verify,
 )
 from .model import associations, compare, join_devices, tree_nodes
+from .dependencies import attach_dependencies
 from .report import object_page, presentation, render, source_page
 from .selection import query_selection
 
@@ -73,14 +74,15 @@ def extract(args):
     image = Image(build / "zephyr/zephyr.elf")
     try:
         graph = image.extract()
+        if not graph["devices"]:
+            raise ValueError(
+                "No typed Zephyr devices found; stripped/LTO/hashed identifiers may be unsupported"
+            )
+        nodes = tree_nodes(build, repo)
+        devices = join_devices(graph, nodes)
+        attach_dependencies(image, graph, devices, build)
     finally:
         image.close()
-    if not graph["devices"]:
-        raise ValueError(
-            "No typed Zephyr devices found; stripped/LTO/hashed identifiers may be unsupported"
-        )
-    nodes = tree_nodes(build, repo)
-    devices = join_devices(graph, nodes)
     receipt = json.loads(Path(args.receipt).read_text(encoding="utf-8")) if args.receipt else None
     # Treat absent receipts conservatively. Current source hashes or ELF timestamps
     # cannot establish which earlier dirty workspace generated an existing image.
@@ -120,6 +122,7 @@ def extract(args):
                     for name in (
                         "cli.py",
                         "elf.py",
+                        "dependencies.py",
                         "evidence.py",
                         "model.py",
                         "report.py",

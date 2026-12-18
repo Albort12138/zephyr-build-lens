@@ -298,6 +298,9 @@ def input_manifest(build, repo, review=None):
         )
         if (build / p).exists()
     )
+    # Optional generated source is an input to the preview, not a new receipt
+    # artifact. Record absence too so later creation invalidates the snapshot.
+    paths.add(str(build / "zephyr/device_deps.c"))
     build_inputs = sorted(paths)
     if review:
         paths.update(str(repo / f["path"]) for f in review["files"])

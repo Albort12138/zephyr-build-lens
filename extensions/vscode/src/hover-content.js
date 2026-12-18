@@ -29,6 +29,24 @@ function fields(value, devices = []) {
   return value.address || '?';
 }
 
+function dependencyLinks(model, device, token, t) {
+  const root = model.objects?.[device.symbol];
+  const target = root?.value?.fields?.deps?.ref;
+  const deps = model.objects?.[target]?.dependencies;
+  if (deps?.status !== 'resolved') return '';
+  const labels = { required: ['🟦', 'Direct Dependencies'], injected: ['🟧', 'Injected Dependencies'], supported: ['🟩', 'Supported'] };
+  return '**' + text(t('Device dependencies')) + '**\n\n' + deps.groups.map(group => {
+    const entries = group.items.slice(0, 6).map(item => {
+      const label = item.path || item.device;
+      return '`' + item.handle + '` → ' + (label ? link(text(label), commands[2],
+        [token, { path: item.path, object: item.device }]) : text(t(item.handle === 0 ? 'Reserved slot' : 'Unresolved handle')));
+    });
+    if (group.items.length > 6) entries.push(link(t('More in details'), commands[2], [token, { object: target }]));
+    const [color, label] = labels[group.kind];
+    return color + ' ' + text(t(label)) + ': ' + (entries.join(' · ') || text(t('Empty group')));
+  }).join('\n\n');
+}
+
 // DTS ancestry and C pointer edges are rendered separately. Invocation outlines retain
 // compiler emission order; objectTree follows saved ELF references within each item.
 // Current function/macro text is not substituted for an ELF-derived field value.
@@ -76,7 +94,10 @@ function renderBuildHover(model, token, language = model.uiLanguage) {
         const callDevices = (model.devices || []).filter(device => (call.devices || []).includes(device.id));
         for (const device of callDevices.slice(0, 2)) {
           out.push('**' + text((device.node?.labels || []).join(', ') || device.node?.path || device.id) + '**');
-          if (device.symbol) out.push(code(objectTree(model, device.symbol, t)));
+          if (device.symbol) {
+            out.push(code(objectTree(model, device.symbol, t)));
+            if (!pending) out.push(dependencyLinks(model, device, token, t));
+          }
           else out.push(text(t('Not instantiated in this image')));
         }
         // Also retain non-device declarations and generated functions.
@@ -111,7 +132,10 @@ function renderBuildHover(model, token, language = model.uiLanguage) {
   } else {
     for (const device of (model.devices || []).slice(0, 2)) {
       out.push('**' + text(device.node?.path || device.id) + '**');
-      if (device.symbol) out.push(code(objectTree(model, device.symbol, t)));
+      if (device.symbol) {
+        out.push(code(objectTree(model, device.symbol, t)));
+        if (!pending) out.push(dependencyLinks(model, device, token, t));
+      }
       else out.push(text(t('Not instantiated in this image')));
     }
     if ((model.devices || []).length > 2) out.push(text(t('{0} more devices in Details', model.devices.length - 2)));
