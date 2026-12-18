@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 Albort Xue <albort.yao.xue@gmail.com>
 // SPDX-License-Identifier: Apache-2.0
 
-/* global acquireVsCodeApi, M, buildTopology, t */
+/* global acquireVsCodeApi, M, buildTopology, formatExpansion, t */
 'use strict';
 
 // This file runs in the Webview browser, not the Node extension host. M, t and
@@ -233,7 +233,7 @@ function macroPreview(device) {
         t("Expression output; no confirmed static field.")) + '</p>';
     }
     content += '<details' + (!call.generated_objects.length ? ' open' : '') + t("><summary>Current-source compiler expansion</summary><pre>") +
-      esc(call.expanded) + '</pre></details></article>';
+      esc(formatExpansion(call.expanded)) + '</pre></details></article>';
     return content;
   }).join('');
 }

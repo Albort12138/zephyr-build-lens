@@ -5,6 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { buildTopology } = require('./topology');
+const { formatExpansion } = require('./expansion');
 const { normalizeLanguage, getTranslator, createTranslator, chinese, evidenceText } = require('./l10n');
 // render.js runs in Node, reads the browser script as text, and embeds it in one page.
 // panel.js will execute later inside the isolated browser context, without require/fs.
@@ -76,6 +77,7 @@ ${(model.expansions || []).map(item => `<h3>${e('Source line {0}', item.source.l
 const M=${json(model)};
 const t=(${createTranslator.toString()})(${json(locale)},${json(locale === 'zh-cn' ? chinese : {})});
 ${buildTopology.toString()}
+${formatExpansion.toString()}
 ${panelScript}
 </script></body></html>`;
 }
