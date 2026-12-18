@@ -3,11 +3,19 @@
 
 # Zephyr Build Lens 第一版实现 Guide
 
-目录与版本更新：2026-12-05。示例验证记录保留各自的原始范围和日期。对应独立源码中的 VS Code 插件 26.0.1、Python 核心 26.0.1、
+目录与版本更新：2026-12-18。示例验证记录保留各自的原始范围和日期。对应独立源码中的 VS Code 插件 26.1.0、Python 核心 26.1.0、
 快照格式 `zephyr-device-preview/1`。三者独立版本化；旧快照保留生成它的工具版本。
 
 本文解释当前实现。构建接入命令、skill 插入位置和后续接口建议见
 [工作流 Guide](WORKFLOW.zh-CN.md)。标为“建议”的内容尚未自动接入。
+
+## 26.1.0 阅读入口
+
+- 在 Details 的宏视图中展开「当前源码的编译器展开」，逐行查看函数、声明与嵌套初始化器。
+  如需复制原始 token 文本，在「编译器证据」中找到对应源码行并展开「完整展开」。
+- 启用 `CONFIG_DEVICE_DEPS` 时，可从设备结构的 `deps` 查看直接依赖、注入依赖和受支持设备。
+  点击 DTS 路径或设备符号查看对应目标。数值是链接后的 handle，与 DTS ordinal 分开显示。
+  生成的 `device_deps.c` 和 ELF 数组一致时可核对声明。动态依赖仅反映镜像初值。
 
 ## 1. 第一版解决什么问题
 
@@ -332,7 +340,7 @@ Copilot 在 VS Code 中可以与编辑器插件共存；源码旁能力来自 VS
 
 ## 11. 一个安装包适配 macOS、Linux、Windows
 
-26.0.1 交付一个 `zephyr-build-lens-26.0.1-universal.vsix`，没有 TargetPlatform 限制。
+26.1.0 交付一个 `zephyr-build-lens-26.1.0-universal.vsix`，没有 TargetPlatform 限制。
 此前 0.9.1 的 darwin-arm64 包属于历史版本，不作为跨平台交付。
 
 | 部分 | 通用包的行为 |

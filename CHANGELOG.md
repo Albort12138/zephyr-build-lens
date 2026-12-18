@@ -3,6 +3,15 @@
 
 # Changelog
 
+## 26.1.0
+
+- Read current-source macro expansions as indented C in Details. Use Compiler evidence →
+  Full expansion to copy the original token text.
+- Inspect direct, injected and supported device dependencies in Hover and Details. Follow
+  linked handles to device objects and DTS nodes, and compare generated arrays with the ELF.
+- Resolve duplicate dependency array descriptions against the final linked symbol size.
+  Keep generated source freshness separate from the automatic build receipt.
+
 ## 26.0.1
 
 - Allow Inspect Build Output to open Details directly with `devicePreview.inspect.presentation`;
@@ -30,4 +39,3 @@
   source manifests, payload verification and distribution checksums.
 
 Native Windows Agents Changes mouse/right-click interaction remains a platform validation item.
-The project has not been published to Marketplace yet.
