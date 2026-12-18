@@ -3,4 +3,4 @@
 
 """Build-grounded device inspection for Zephyr."""
 
-__version__ = "26.0.1"
+__version__ = "26.1.0"

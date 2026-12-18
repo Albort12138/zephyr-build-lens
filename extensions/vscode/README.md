@@ -41,6 +41,15 @@ so the extension briefly asks the native provider for the focused editor's docum
 In Details mode that provider returns before the artifact query; no Build Lens card is returned.
 Other extensions' native hovers are still controlled by VS Code.
 
+## Reading a macro expansion
+
+In **Details → Macro**, open **Current-source compiler expansion** for an indented view
+of each invocation. Functions, declarations and nested initializers use separate lines.
+Short expressions stay together. Incomplete or unusually large fragments may appear unchanged.
+
+To copy the original space-separated token text, open **Compiler evidence → Full expansion**
+for the corresponding source line. Both views use the same current-source preprocessing result.
+
 ## Inspect response stages
 
 In Hover mode, explicit Inspect first shows saved build identity. Repeated queries for the same source,
@@ -79,11 +88,11 @@ returns in directives-only output; these previously shifted macro definition lin
 and caused Inspect to report zero invocations. Token equality checks remain required.
 Existing snapshots can be reused; this correction does not require a rebuild.
 
-## One installer, three desktop platforms (26.0.1)
+## One installer, three desktop platforms (26.1.0)
 
-Install `zephyr-build-lens-26.0.1-universal.vsix` on Windows, Linux or macOS. The VSIX has no
+Install `zephyr-build-lens-26.1.0-universal.vsix` on Windows, Linux or macOS. The VSIX has no
 TargetPlatform restriction. Hover, DTS/object inspection, language selection and full details share
-one implementation. The bundled Python core is 26.0.1; snapshot schema remains version 1.
+one implementation. The bundled Python core is 26.1.0; snapshot schema remains version 1.
 
 - `auto`: VS Code floating details, with an adjacent-editor fallback on hosts without that command.
 - `quickLook`: opt-in local macOS 13+ panel, with both Intel and Apple Silicon code in the same VSIX.
@@ -354,7 +363,7 @@ dependencies show only the image initializer. Hover keeps the group labels and t
 Details provides the full highlighted view. Re-extract an existing build to add this evidence
 to an older snapshot; no firmware rebuild is required.
 
-The test package is **Zephyr Build Lens 26.0.1** with extension ID
+The test package is **Zephyr Build Lens 26.1.0** with extension ID
 `build-lens-local.zephyr-build-lens`. Before installing it, uninstall the old
 `device-preview-local.zephyr-device-preview` package to avoid duplicate commands.
 The renamed extension may need its build snapshot selected once. Existing snapshot files
