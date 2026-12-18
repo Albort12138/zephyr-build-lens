@@ -112,10 +112,25 @@ function extensionHarness({ scheme = 'file', ambiguous = false, presentation = '
   vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../extensions/vscode/src/extension.js'), 'utf8'), context);
   const api = module.exports.activate({ subscriptions: [], workspaceState: { get() {} } });
   return { commands, calls, messages, executed, panel: () => panel, panelCount: () => panelCount, receive: value => receive(value),
-    sourceShown: () => sourceShown, editor: vscode.window.activeTextEditor, vscode, snapshot, panelMessages,
+    sourceShown: () => sourceShown, editor: vscode.window.activeTextEditor, vscode, snapshot, model, panelMessages,
     change: document => documentChanges.forEach(callback => callback({ document })),
     verify: () => timers.at(-1)(), api, providerCompleted: () => providerCompleted };
 }
+
+test('retained Hover links focus only device paths and objects present in the refreshed model', async () => {
+  const document = { uri: { scheme: 'file', fsPath: '/selected-driver.c' }, getText: () => '#define MAKE(n) n' };
+  const request = { document, selection: { start: { line: 0 }, end: { line: 0, character: 1 } },
+    hash: require('../../extensions/vscode/src/query').documentHash(document), snapshotPath: '/snapshot.json' };
+  for (const valid of [true, false]) {
+    const host = extensionHarness({ retainedRequest: request });
+    host.model.objects.device = { symbol: 'device', value: { kind: 'struct', fields: {} } };
+    await host.commands.get('devicePreview.openDetails')('retained-token',
+      { path: valid ? '/soc/rail' : '/outside', object: valid ? 'device' : 'outside' });
+    const shown = host.api.getLastPreview().model;
+    assert.equal(shown.focus_path, valid ? '/soc/rail' : undefined);
+    assert.equal(shown.focus_object, valid ? 'device' : undefined);
+  }
+});
 
 test('DTS selection opens a floating window through the documented command', async () => {
   const host = extensionHarness();

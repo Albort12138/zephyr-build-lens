@@ -189,5 +189,19 @@
   "Previous macro expansion · revalidating": "上次宏展开 · 正在重新验证",
   "Cannot obtain the selection from this diff editor. Hover the macro name and use Details.": "无法从此差异编辑器取得选区。请将鼠标悬停在宏名上，再选择 Details。",
   "failed; displayed artifact does not represent current changes": "最近一次构建失败；当前产物不代表本次修改。",
-  "Build graph started but did not publish a snapshot; may be running or failed. The displayed snapshot is the previous result.": "构建图已启动但尚未发布快照，可能仍在运行或已失败。当前显示上一份快照。"
+  "Build graph started but did not publish a snapshot; may be running or failed. The displayed snapshot is the previous result.": "构建图已启动但尚未发布快照，可能仍在运行或已失败。当前显示上一份快照。",
+  "Device dependencies": "设备依赖",
+  "Linked handles · not DTS ordinals": "链接后的 device handle · 非 DTS ordinal",
+  "Dynamic dependencies · image initializer only": "动态依赖 · 仅展示镜像初始值",
+  "Dependency groups unresolved": "依赖分组尚未解析",
+  "Direct Dependencies": "直接依赖",
+  "Injected Dependencies": "注入依赖",
+  "Supported": "支持的设备",
+  "Reserved slot": "预留槽位",
+  "Unresolved handle": "未解析的 handle",
+  "Empty group": "空分组",
+  "Generated array · matches linked ELF": "生成数组 · 与链接 ELF 一致",
+  "Generated array differs from linked ELF": "生成数组与链接 ELF 不一致",
+  "Generated device_deps.c unavailable": "生成文件 device_deps.c 不可用",
+  " bytes</p>": " bytes</p>"
 }

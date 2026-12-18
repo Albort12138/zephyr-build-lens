@@ -89,7 +89,17 @@ class Image:
                     if isinstance(location, list) and location and location[0] == 3:
                         addr = int.from_bytes(bytes(location[1:]), self.byteorder)
                         if addr == self.by_name[name]["st_value"]:
-                            self.variables[name] = die
+                            # Weak pass1 declarations can retain the final address
+                            # but an obsolete array length. Prefer the layout that
+                            # agrees with the linked symbol, independent of CU order.
+                            previous = self.variables.get(name)
+                            def rank(candidate):
+                                return (
+                                    self.size(self.type_of(candidate)) == self.by_name[name]["st_size"],
+                                    not attr(candidate, "DW_AT_declaration", False),
+                                )
+                            if previous is None or rank(die) > rank(previous):
+                                self.variables[name] = die
                 elif die.tag == "DW_TAG_subprogram" and name in self.by_name:
                     if "DW_AT_low_pc" in die.attributes:
                         self.functions[name] = die
@@ -328,9 +338,16 @@ class Image:
         die = self.variables.get(name)
         result = {"symbol": name, "address": f"0x{symbol['st_value']:x}", "size": symbol["st_size"]}
         if die:
-            result.update(
-                source=self.source(die), value=self.decode(self.type_of(die), symbol["st_value"])
-            )
+            dtype = self.type_of(die)
+            layout = self.unwrap(dtype)
+            if layout is not None and layout.tag == "DW_TAG_array_type" and (
+                self.size(dtype) != symbol["st_size"]
+            ):
+                value = {"type": self.type_name(dtype),
+                         "unresolved": "DWARF array size differs from linked symbol size"}
+            else:
+                value = self.decode(dtype, symbol["st_value"])
+            result.update(source=self.source(die), value=value)
         else:
             result["unresolved"] = "No address-bearing DWARF variable matches this linked symbol"
         return result

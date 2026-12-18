@@ -108,7 +108,7 @@ function activate(context) {
   // Details accepts a captured Inspect request or a retained Hover token, even when
   // embedded diffs expose no TextEditor. Without either, use the active selection.
   // Allow one pending open so clicks cannot race to replace the shared panel.
-  async function openDetails(token, captured) {
+  async function openDetails(token, captured, focus) {
     if (openingPreview) return;
 
     const request = captured || (typeof token === 'string' ? hover.getRequest(token) : undefined);
@@ -131,6 +131,13 @@ function activate(context) {
       const result = await query(document, selection, { interactive: true, snapshotPath: request?.snapshotPath });
       if (!result) return;
       const { model, snapshot, snapshotPath, runtime, run, hash, configuration } = result;
+      // Hover command arguments select only identities present in the fresh model.
+      if (focus && typeof token === 'string') {
+        if (typeof focus.path === 'string' && (model.all_devices || model.devices).some(d => d.node?.path === focus.path)) {
+          model.focus_path = focus.path;
+        }
+        if (typeof focus.object === 'string' && Object.hasOwn(model.objects, focus.object)) model.focus_object = focus.object;
+      }
       const title = model.selection.macro?.name || model.selected_path;
       const requested = configuration.get('presentation', 'auto');
       const available = requested === 'auto' || requested === 'floating' ? await vscode.commands.getCommands(true) : [];
@@ -289,7 +296,7 @@ function activate(context) {
       return { error: message };
     } finally { openingPreview = false; }
   }
-  context.subscriptions.push(vscode.commands.registerCommand('devicePreview.openDetails', token => openDetails(token)));
+  context.subscriptions.push(vscode.commands.registerCommand('devicePreview.openDetails', (token, focus) => openDetails(token, undefined, focus)));
   return { getLastPreview: () => lastPreview, getLastHover: hover.getLastHover };
 }
 

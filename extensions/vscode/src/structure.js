@@ -53,6 +53,20 @@ function objectTree(model, symbol, t = value => value, { maxLines = 80, maxDepth
     if (!add(result) || !expand) return;
     if (target && depth > 1 && target.value?.kind !== 'array') return;
     const actual = target?.value || value;
+    const deps = (target || graph[symbol])?.dependencies;
+    if ((target || root) && deps?.status === 'resolved') {
+      const labels = { required: 'Direct Dependencies', injected: 'Injected Dependencies', supported: 'Supported' };
+      for (const group of deps.groups) {
+        if (!add(next + '├─ ' + t(labels[group.kind]) + ` [${group.items.length}]`)) break;
+        for (const item of group.items.slice(0, 6)) {
+          add(next + '│  └─ ' + `[${item.index}] ${item.handle}` + (item.path ? ` → ${item.path}` :
+            item.device ? ` → ${shortSymbol(item.device)}` : ' · ' + t(item.handle === 0 ? 'Reserved slot' : 'Unresolved handle')));
+        }
+        if (group.items.length > 6) { omitted = true; }
+      }
+      add(next + '└─ Z_DEVICE_DEPS_SEP = -32768 · Z_DEVICE_DEPS_ENDS = 32767');
+      return;
+    }
     const childSeen = new Set(seen);
     if (target) childSeen.add(target.symbol || value.ref);
     let children = actual.fields ? Object.entries(actual.fields) : (actual.items || []).map((item, i) => [`[${i}]`, item]);
