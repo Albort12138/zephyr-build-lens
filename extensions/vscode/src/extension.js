@@ -67,7 +67,7 @@ function activate(context) {
     let filename = uri?.fsPath;
     if (!filename) {
       const picked = await vscode.window.showOpenDialog({
-        canSelectMany: false, filters: { [t('Build snapshot')]: ['json'] },
+        canSelectMany: false, title: t('Choose a build snapshot'), filters: { [t('Build snapshot')]: ['json'] },
         openLabel: t('Use this build snapshot'),
       });
       if (!picked) return;
@@ -82,7 +82,7 @@ function activate(context) {
   context.subscriptions.push(vscode.commands.registerCommand('devicePreview.selectSnapshot', chooseSnapshot));
   context.subscriptions.push(vscode.commands.registerCommand('devicePreview.selectPython', async (value) => {
     const selected = typeof value === 'string' ? value : await vscode.window.showInputBox({
-      prompt: t('Python 3.12 interpreter with pyelftools'), value: 'python3',
+      title: t('Choose a Python interpreter'), prompt: t('Python 3.12 interpreter with pyelftools'), value: 'python3',
     });
     if (selected) {
       try {

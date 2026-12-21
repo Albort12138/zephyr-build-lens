@@ -115,6 +115,7 @@ def main():
             archive.getinfo("extension/core/zephyr_build_lens/build_commands.py")
             archive.getinfo("extension/core/zephyr_build_lens/trace_cache.py")
             archive.getinfo("extension/src/path-identity.js")
+            archive.getinfo("extension/src/panel.css")
             helper_name = (
                 "extension/native/Zephyr Build Lens Quick Look.app/Contents/MacOS/"
                 "zephyr-build-lens-quicklook"

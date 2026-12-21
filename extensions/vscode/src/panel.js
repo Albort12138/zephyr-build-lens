@@ -13,8 +13,23 @@ const isDts = M.kind === 'dts_node';
 let selected = M.focus_path || M.selected_path || M.devices[0]?.node?.path;
 let tab = M.focus_path || M.focus_object ? 'device' : isDts ? 'node' : 'macro';
 let sourceSelection;
+// The selection model stays fixed while browsing one inspector. Within a given
+// node and tab, disclosures are emitted in the same compiler / field order.
+let readingKey;
+const readingPositions = new Map();
+const rawCalls = new Set();
+
+function rememberReadingPosition() {
+  if (readingKey === undefined) return;
+  readingPositions.set(readingKey, {
+    top: $('detail-pane').scrollTop,
+    open: Array.from(document.querySelectorAll('#main details'), item => item.open),
+  });
+}
+
 let editorInputsChanged = Boolean(M.editor_inputs_changed);
-let freshness = M.freshness;
+let freshness = M.freshness || {};
+let verificationError = '';
 // Reverse lookup for shared config/API/function objects: one symbol can belong to
 // several devices. Ownership is derived from saved object edges, not name similarity.
 const ownersBySymbol = new Map();
@@ -31,8 +46,9 @@ for (const device of (M.all_devices || M.devices)) {
   for (const symbol of device.objects || []) { add(symbol); visit(M.objects[symbol]?.value); }
 }
 let unmappedSelection;
-let scope = 'related';
+let scope = selected && !topology.visible.has(selected) && topology.nodes.has(selected) ? 'all' : 'related';
 const expanded = new Set(topology.visible);
+for (let node = topology.nodes.get(selected); node; node = topology.nodes.get(node.parent)) expanded.add(node.path);
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -47,9 +63,19 @@ function link(name) {
   return '<button class="reference" data-object="' + esc(name) + '">' + esc(name) + '</button>';
 }
 
+function displayPath(path) {
+  const normalized = path.replaceAll('\\', '/');
+  for (const root of [M.identity?.source?.workspace, M.identity?.application]) {
+    if (!root) continue;
+    const prefix = root.replaceAll('\\', '/').replace(/\/$/, '') + '/';
+    if (normalized.startsWith(prefix)) return normalized.slice(prefix.length);
+  }
+  return path;
+}
+
 function sourceLink(source) {
   return '<button class="reference" data-source="' + esc(source.path) + '" data-line="' +
-    source.line + '">' + esc(source.path) + ':' + source.line + '</button>';
+    esc(source.line) + '" title="' + esc(source.path) + '">' + esc(displayPath(source.path)) + ':' + esc(source.line) + '</button>';
 }
 
 function stateName(device) {
@@ -70,16 +96,21 @@ function generatedRoles(device) {
 
 function treeNode(node) {
   if (scope === 'related' && !topology.visible.has(node.path)) return '';
-  const objects = generatedRoles(node.device).map(item => '<li><button data-node-object="' +
-    esc(node.path) + '" data-role="' + item.role + '">' + item.role +
-    t("<span class=\"badge\">C object</span></button></li>")).join('');
-  const children = objects + node.children.map(treeNode).join('');
+  const roles = generatedRoles(node.device);
+  const roleBranch = 'objects:' + node.path;
+  const objects = roles.length ? '<li><details class="tree-objects" data-branch="' + esc(roleBranch) + '"' +
+    (expanded.has(roleBranch) ? ' open' : '') + '><summary>' + esc(t('C objects')) +
+    '</summary><ul>' + roles.map(({ role }) => '<li><button data-node-object="' + esc(node.path) +
+      '" data-role="' + role + '">' + role + '</button></li>').join('') + '</ul></details></li>' : '';
+  const children = node.children.map(treeNode).join('') + objects;
   const labels = node.device?.node?.labels || [];
   const title = labels.length && !labels.includes(node.name) ? labels.join(', ') + ': ' + node.name : node.name;
-  const css = [selected === node.path ? 'active' : '', node.related ? 'related' : '',
-    node.device?.state === 'disabled_in_built_dts' ? 'disabled' : ''].join(' ');
-  const button = '<button class="' + css + '" data-node="' + esc(node.path) + '">' + esc(title) +
-    '<span class="badge">' + (node.related ? (isDts ? t("Selected subtree · ") : t("Macro match · ")) : '') + stateName(node.device) + '</span></button>';
+  const state = stateName(node.device);
+  const match = node.related ? (isDts ? t('Selected subtree · ') : t('Macro match · ')) : '';
+  const current = selected === node.path;
+  const button = '<button class="' + (current ? 'active' : '') + '" aria-current="' + current +
+    '" data-node="' + esc(node.path) + '" title="' + esc(node.path + ' · ' + match + state) + '">' + esc(title) +
+    (node.device && node.device.state !== 'instantiated' ? '<small class="node-state">' + esc(state) + '</small>' : '') + '</button>';
   const content = children ? '<details data-branch="' + esc(node.path) + '"' +
     (expanded.has(node.path) ? ' open' : '') + '><summary>' + button + '</summary><ul>' +
     children + '</ul></details>' : button;
@@ -87,14 +118,23 @@ function treeNode(node) {
 }
 
 function renderTree() {
-  $('tree').innerHTML = topology.root ? '<ul class="dts-tree">' + treeNode(topology.root) + '</ul>' :
+  const tree = $('tree');
+  const focused = document.activeElement;
+  const row = focused && tree.contains(focused) ? focused.closest('button') : null;
+  const keys = row ? ['data-node', 'data-node-object', 'data-role', 'data-unmapped'].filter(key => row.hasAttribute(key)) : [];
+  tree.innerHTML = topology.root ? '<ul class="dts-tree">' + treeNode(topology.root) + '</ul>' :
     t("<p class=\"empty\">No DTS nodes in this snapshot.</p>");
   if (topology.unmapped.length) {
     $('tree').innerHTML += t("<details><summary>ELF devices without DTS mapping</summary>") +
       topology.unmapped.map(d => '<button data-unmapped="' + esc(d.id) + '">' + esc(d.id) + '</button>').join('') + '</details>';
   }
+  if (keys.length) {
+    const selector = keys.map(key => '[' + key + '="' + CSS.escape(row.getAttribute(key)) + '"]').join('');
+    tree.querySelector(selector)?.focus({ preventScroll: true });
+  }
   document.querySelectorAll('[data-scope]').forEach(button => {
     button.classList.toggle('active', button.dataset.scope === scope);
+    button.setAttribute('aria-pressed', String(button.dataset.scope === scope));
   });
 }
 
@@ -105,7 +145,7 @@ function rows(value, prefix = '') {
   if (value.kind === 'struct') return Object.entries(value.fields || {}).map(([key, child]) =>
     rows(child, prefix ? prefix + '.' + key : key)).join('');
   const content = value.ref ? link(value.ref) : value.null ? 'NULL' :
-    value.kind === 'scalar' ? esc(value.value_hex ?? value.value) + (value.signed_value !== undefined ? '<small class="signed">signed ' + esc(value.signed_value) + '</small>' : '') : value.kind === 'function' ? esc(value.symbol || value.address) :
+    value.kind === 'scalar' ? esc(value.value_hex ?? value.value) + (value.signed_value !== undefined ? '<small class="signed">' + esc(t('signed')) + ' ' + esc(value.signed_value) + '</small>' : '') : value.kind === 'function' ? esc(value.symbol || value.address) :
     value.kind === 'pointer' ? esc(value.address) + ' <small>' + esc(value.unresolved || '') + '</small>' :
     '<details><summary>' + esc(value.kind || 'unresolved') +
     (value.kind === 'union' ? t(" · union views; active member unknown") : '') + '</summary><pre>' + pretty(value) + '</pre></details>';
@@ -133,8 +173,9 @@ function dependencyDetails(object) {
         ' <small>' + esc(raw) + '</small></code><div>' + (item.handle === 0 ? '<code>DEVICE_HANDLE_NULL</code> · ' : '') +
         target + (item.path && item.device ? '<br><small>' + link(item.device) + '</small>' : '') + '</div></div>';
     }).join('') : '<p class="meta">' + esc(t('Empty group')) + '</p>') + '</section>').join('');
-  result += '<p class="deps-markers"><code>Z_DEVICE_DEPS_SEP = -32768 (0x8000)</code> · ' +
-    '<code>Z_DEVICE_DEPS_ENDS = 32767 (0x7fff)</code></p>';
+  result += '<details class="section-fold"><summary>' + esc(t('Handle markers')) +
+    '</summary><p class="deps-markers"><code>Z_DEVICE_DEPS_SEP = -32768 (0x8000)</code><br>' +
+    '<code>Z_DEVICE_DEPS_ENDS = 32767 (0x7fff)</code></p></details>';
   const generated = deps.generated_source;
   if (generated?.status === 'matched') result += '<details><summary>' + esc(t('Generated array · matches linked ELF')) +
     '</summary>' + sourceLink(generated.source) + '<pre>' + esc(generated.declaration) + '</pre></details>';
@@ -143,13 +184,24 @@ function dependencyDetails(object) {
   return result + '</section>';
 }
 
+function fieldTable(value, field = '') {
+  const body = rows(value, field);
+  if (!body) return '<p class="empty">' + esc(t('No saved fields for this object.')) + '</p>';
+  return '<div class="fields-scroll" tabindex="0" role="region" aria-label="' + esc(t('Saved ELF')) +
+    '"><table><thead><tr><th scope="col">' + esc(t('Field')) + '</th><th scope="col">' +
+    esc(t('C type')) + '</th><th scope="col">' + esc(t('Saved value')) +
+    '</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+}
+
 function inspect(object) {
-  if (!object) return t("<p>Object unresolved.</p>");
-  return '<h3>' + esc(object.symbol) + ' · ' + esc(object.value?.type || 'unresolved') + '</h3>' +
-    (object.source ? sourceLink(object.source) : '') + t("<p class=\"meta\">Address ") + esc(object.address) +
-    ' · ' + object.size + t(" bytes</p>") + dependencyDetails(object) +
-    t("<table><thead><tr><th>Field</th><th>Type</th><th>Value / reference</th></tr></thead><tbody>") +
-    rows(object.value) + t("</tbody></table><details><summary>Full structure · hexadecimal integers</summary><pre>") + pretty(object) + '</pre></details>';
+  if (!object) return '<p class="empty">' + esc(t('No resolved object')) + '</p>';
+  const facts = [object.value?.type && '<code>' + esc(object.value.type) + '</code>',
+    object.address && '<code>' + esc(object.address) + '</code>',
+    Number.isFinite(object.size) && esc(t('{0} bytes', object.size)), object.source && sourceLink(object.source)];
+  return '<h3 class="symbol-title"><code>' + esc(object.symbol) + '</code></h3><p class="object-facts">' +
+    facts.filter(Boolean).join(' · ') + '</p>' + dependencyDetails(object) +
+    fieldTable(object.value) + '<details><summary>' + esc(t('Full structure · hexadecimal integers')) +
+    '</summary><pre>' + pretty(object) + '</pre></details>';
 }
 
 function rangeAttributes(range) {
@@ -199,48 +251,87 @@ function declarationCard(entry, index) {
 
 // Render macro calls and their declaration sequences instead of sorting all objects
 // by symbol name. Source ranges attached to verified segments drive later highlighting.
-function macroPreview(device) {
-  const calls = (M.invocations || []).filter(call => !device || call.devices.includes(device.id));
-  if (!calls.length) return t("<p class=\"empty\">Structural DTS context; no output evidence for this macro.</p>");
-  return calls.map(call => {
-    const heading = M.selection.macro.name + '(' + Object.values(call.arguments).join(', ') + ')';
-    let content = '<article class="macro-call" data-invocation="' + call.id + '"><h3>' + esc(heading) + '</h3>' + sourceLink(call.source);
+function callTitle(call) {
+  return M.selection.macro.name + '(' + Object.values(call.arguments || {}).join(', ') + ')';
+}
+
+function expansionMarkup(raw) {
+  const formatted = formatExpansion(raw || '');
+  if (formatted.length > 65536) return esc(formatted);
+  // Highlight complete literals before keywords or numbers. Escaping each piece
+  // preserves the formatter's exact text, including spaces inside string literals.
+  const tokens = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:static|const|volatile|struct|union|enum|typedef|void|char|short|int|long|unsigned|signed|return|if|else|for|while|sizeof|_Static_assert)\b|\b(?:0[xX][0-9a-fA-F]+|[0-9]+)[uUlL]*\b/g;
+  let html = '', end = 0;
+  for (const match of formatted.matchAll(tokens)) {
+    const token = match[0];
+    const kind = /^["']/.test(token) ? 'string' : /^\d/.test(token) ? 'number' : 'keyword';
+    html += esc(formatted.slice(end, match.index)) + '<span class="c-' + kind + '">' + esc(token) + '</span>';
+    end = match.index + token.length;
+  }
+  return html + esc(formatted.slice(end));
+}
+
+function savedFields(call, device) {
+  const context = call.context || {};
+  let symbol, value, field = '';
+  if (context.kind === 'initializer') {
+    symbol = context.object;
+    value = context.elf_value;
+    field = Array.isArray(context.field) ? context.field.join('.') : context.field || '';
+    if (!value) return '<p class="meta"><code>' + esc([symbol, field].filter(Boolean).join('.')) +
+      '</code> · ' + esc(t('No confirmed ELF field for this initializer.')) + '</p>';
+  } else {
+    const generated = call.generated_objects || [];
+    // Only pair this call with an object it emitted. For a selected device,
+    // prefer its recorded config pointer over other objects in the same macro.
+    const fields = M.objects[device?.symbol]?.value?.fields || {};
+    const candidates = device
+      ? [fields.config?.ref, fields.data?.ref, device.symbol, ...(device.objects || [])]
+      : generated;
+    symbol = candidates.find(name => generated.includes(name) && M.objects[name]?.value);
+    if (!symbol) return '';
+    value = M.objects[symbol].value;
+  }
+  return '<div class="saved-heading"><h2>' + esc(t('Saved ELF')) + '</h2><code>' +
+    esc(symbol) + '</code></div>' + fieldTable(value, field);
+}
+
+function macroPreview(calls, device) {
+  if (!calls.length) return '<p class="empty">' + esc(t('No recorded macro expansion for this selection.')) + '</p>';
+  return calls.map(({ call, index }) => {
+    let content = '<article class="macro-call" data-invocation="' + esc(call.id ?? index) + '">';
+    if (calls.length > 1) content += '<h2><code>' + esc(callTitle(call)) + '</code></h2>';
+    content += '<div class="reading-heading"><h2>' + esc(t('Current-source compiler expansion')) +
+      '</h2><button class="reference" data-raw-call="' + index +
+      '" aria-pressed="' + rawCalls.has(index) + '" aria-controls="expansion-' + index + '">' + esc(t('Full expansion')) +
+      '</button></div>' + sourceLink(call.source) + '<pre class="expansion-code" id="expansion-' +
+      index + '" tabindex="0">' + (rawCalls.has(index) ? esc(call.expanded) : expansionMarkup(call.expanded)) +
+      '</pre>' + savedFields(call, device);
     if (call.declaration_sequence?.length) {
-      content += t("<p class=\"meta\">Compiler emission order · selection mapping at fragment/declaration level.</p>");
-      let index = 0;
+      content += '<details class="declarations"><summary>' + esc(t('Declarations in compiler order')) + '</summary>';
+      let order = 0;
       if (call.segments?.length) {
         content += call.segments.map(part => '<section class="macro-segment"' + rangeAttributes(part.source) +
           t("><div class=\"segment-heading\"><span>Source ") + part.source.start + '–' + part.source.end +
           '</span><button class="reference" data-source="' + esc(part.source.path) + '" data-line="' +
           part.source.start + t("\">Go to source</button></div><details class=\"source-fragment\"><summary>Macro source</summary><pre>") +
           esc(part.text) + '</pre></details>' + (part.entries.length ? part.entries.map(entry =>
-          declarationCard(entry, index++)).join('') : t("<details><summary>Other output · expressions / assertions / unresolved declarations</summary><pre>") +
+          declarationCard(entry, order++)).join('') : t("<details><summary>Other output · expressions / assertions / unresolved declarations</summary><pre>") +
           esc(part.expanded) + '</pre></details>') + '</section>').join('');
       } else content += call.declaration_sequence.map(declarationCard).join('');
-    } else if (call.context.kind === 'initializer') {
-      const field = call.context.field.join('.');
-      content += t("<p>Current-source initializer: <code>") + esc(call.context.object) +
-        (field ? '.' + esc(field) : t(" (field path unresolved)")) + '</code></p>';
-      const value = call.context.elf_value;
-      if (value) {
-        content += t("<p class=\"meta\">Saved ELF field; association is a candidate when source correspondence is unverified.</p>") +
-          t("<table><thead><tr><th>Field</th><th>Type</th><th>Saved value</th></tr></thead><tbody>") + rows(value, field) + '</tbody></table>';
-
-      } else content += t("<p class=\"meta\">No confirmed ELF value. Compiler expansion retained below.</p>");
-    } else {
-      content += '<p class="meta">' + (call.context.kind === 'static_assert' ?
-        t("Static assertion; no config/data field initialized here.") :
-        t("Expression output; no confirmed static field.")) + '</p>';
+      content += '</details>';
+    } else if (!call.generated_objects?.length && call.context?.kind !== 'initializer') {
+      content += '<p class="meta">' + esc(call.context?.kind === 'static_assert' ?
+        t('Static assertion; no config/data field initialized here.') :
+        t('Expression output; no confirmed static field.')) + '</p>';
     }
-    content += '<details' + (!call.generated_objects.length ? ' open' : '') + t("><summary>Current-source compiler expansion</summary><pre>") +
-      esc(formatExpansion(call.expanded)) + '</pre></details></article>';
-    return content;
+    return content + '</article>';
   }).join('');
 }
 
 function comparison(device) {
   const c = M.comparison;
-  if (!c || c.status === 'unavailable') return t("<p class=\"meta\">No baseline. Showing the saved snapshot only.</p>");
+  if (!c || c.status === 'unavailable') return '';
   const delta = c.devices?.[device.id];
   if (!delta) return t("<p class=\"meta\">No baseline comparison for this device.</p>");
   return t("<details><summary>Field changes from baseline · ") + (delta.fields?.length || 0) +
@@ -288,21 +379,37 @@ function nodeReferences(dts) {
 
 function dtsDetails(node) {
   const dts = node.device?.node;
-  if (!dts) return t("<p class=\"meta\">Structural DTS ancestor; properties were not saved.</p>");
+  if (!dts) return '<p class="empty">' + esc(t('No properties recorded for this ancestor.')) + '</p>';
+  const properties = Object.entries(dts.properties || {});
   const references = nodeReferences(dts);
-  return '<p>status = <code>' + esc(dts.status) + '</code> · ' + stateName(node.device) + '</p>' +
-    '<p class="meta">compatible: ' + esc(dts.compatible?.join(', ') || '(none)') + '</p>' +
-    t("<h3>Merged DTS subtree</h3><pre>") + esc(subtreeText(node.path)) + '</pre>' +
-    t("<h3>Final properties & sources</h3><p class=\"meta\">Locations identify final assignments. Override history and deleted properties are not retained.</p>") +
-    t("<table><thead><tr><th>Property</th><th>Final value</th><th>Final assignment</th></tr></thead><tbody>") +
-    Object.entries(dts.properties || {}).map(([name, value]) => '<tr' + rangeAttributes(dts.property_details?.[name]?.source ? { path: dts.property_details[name].source.path, start: dts.property_details[name].source.line, end: dts.property_details[name].source.line } : null) + '><td>' + esc(name) +
-      '</td><td><pre>' + esc(value) + '</pre></td><td>' +
-      (dts.property_details?.[name]?.source ? sourceLink(dts.property_details[name].source) : t("Per-property location not recorded")) +
-      '</td></tr>').join('') + '</tbody></table>' +
-    t("<h3>DTS references</h3>") + (references.length ? references.map(ref => '<p><code>' + esc(ref.property) +
-      '</code> · ' + esc(ref.token) + ' → ' + nodeReference(ref.path) + '</p>').join('') : t("<p class=\"meta\">No resolved node references.</p>")) +
-    t("<details><summary>Recorded node and property sources</summary>") +
-    (dts.sources || []).map(sourceLink).join('<br>') + '</details>';
+  const sources = dts.sources || [];
+  const facts = [dts.status && 'status = <code>' + esc(dts.status) + '</code>', esc(stateName(node.device))];
+  if (dts.compatible?.length) facts.push('<code>' + dts.compatible.map(esc).join(', ') + '</code>');
+  let content = '<p class="node-facts">' + facts.filter(Boolean).join(' · ') + '</p><h2>' + esc(t('Final properties')) + '</h2>';
+  if (properties.length) {
+    content += '<div class="property-scroll" tabindex="0" role="region" aria-label="' + esc(t('Final properties')) +
+      '"><table><thead><tr><th scope="col">' + esc(t('Property')) + '</th><th scope="col">' + esc(t('Final value')) +
+      '</th><th scope="col">' + esc(t('Final assignment')) + '</th></tr></thead><tbody>';
+    for (const [name, declaration] of properties) {
+      const source = dts.property_details?.[name]?.source;
+      // dtlib stores the complete DTS declaration. Keep unfamiliar spellings
+      // verbatim and show the full saved subtree below the value table.
+      const prefix = name + ' = ';
+      const value = declaration === name + ';' ? t('Present') :
+        declaration.startsWith(prefix) && declaration.endsWith(';') ? declaration.slice(prefix.length, -1) : declaration;
+      content += '<tr' + rangeAttributes(source && { path: source.path, start: source.line, end: source.line }) +
+        '><td><code>' + esc(name) + '</code></td><td><code class="property-value">' + esc(value) + '</code></td><td>' +
+        (source ? sourceLink(source) : '<span class="meta">' + esc(t('Not recorded')) + '</span>') + '</td></tr>';
+    }
+    content += '</tbody></table></div>';
+  } else content += '<p class="empty">' + esc(t('No properties recorded for this node.')) + '</p>';
+  if (references.length) content += '<h3>' + esc(t('Node references')) + '</h3><ul class="reference-list">' +
+    references.map(ref => '<li><code>' + esc(ref.property) + ' · ' + esc(ref.token) + '</code>' + nodeReference(ref.path) + '</li>').join('') + '</ul>';
+  content += '<details class="section-fold"' + (properties.length ? '' : ' open') + '><summary>' +
+    esc(t('Merged DTS subtree')) + '</summary><pre tabindex="0">' + esc(subtreeText(node.path)) + '</pre></details>';
+  if (sources.length) content += '<details class="section-fold"><summary>' + esc(t('Recorded source locations')) +
+    '</summary><ul class="source-list">' + sources.map(source => '<li>' + sourceLink(source) + '</li>').join('') + '</ul></details>';
+  return content;
 }
 
 // A DTS subtree and its instantiated C objects are joined for navigation, but remain
@@ -311,51 +418,88 @@ function compiledStructure(node) {
   const path = node.path;
   const devices = (M.all_devices || M.devices).filter(device => device.node &&
     (device.node.path === path || device.node.path.startsWith(path === '/' ? '/' : path + '/')));
-  return t("<h3>C objects for this node & children</h3><p class=\"meta\">Saved ELF initializers. DTS properties do not map one-to-one to C fields.</p>") +
-    devices.map(device => {
-      const object = M.objects[device.symbol];
-      const fields = object?.value?.fields || {};
-      const objects = ['config', 'data', 'device', 'api'].map(role => {
+  let content = '<h2 class="section-title">' + esc(t('C objects for this node & children')) + '</h2>';
+  if (!devices.length) return content + '<p class="empty">' + esc(t('No linked objects in this subtree.')) + '</p>';
+  for (const device of devices) {
+    const current = device.node.path === path;
+    content += '<details class="device-group"' + (current ? ' open' : '') + '><summary><code>' + esc(device.node.path) +
+      '</code> <span class="meta">' + esc(stateName(device)) + '</span></summary>';
+    if (device.symbol) {
+      const root = M.objects[device.symbol];
+      const fields = root?.value?.fields || {};
+      for (const role of roles) {
         const pointer = fields[role];
-        const value = role === 'device' ? object : M.objects[pointer?.ref];
-        return '<details' + (device.node.path === path && ['config', 'data'].includes(role) ? ' open' : '') +
-          '><summary>' + role + ' · ' + esc(value?.symbol || (pointer?.null ? 'NULL' : t("Unresolved"))) + '</summary>' +
-          (value ? inspect(value) : '<p>' + (pointer?.null ? 'NULL' : t("No resolved object")) + '</p>') + '</details>';
-      }).join('');
-      return '<details' + (device.node.path === path ? ' open' : '') + '><summary>' + esc(device.id) +
-        ' · ' + stateName(device) + '</summary>' +
-        (device.symbol ? objects + t("<details><summary>Other references · descriptor / tables / state</summary>") +
-          (device.objects || []).filter(name => name !== device.symbol &&
-            !['config', 'data', 'api'].some(role => fields[role]?.ref === name)).map(name =>
-            '<p>' + link(name) + '</p>').join('') + '</details>' :
-          t("<p>Final DTS retained. No device in this ELF; absence alone does not establish why.</p>")) + '</details>';
-    }).join('');
+        const object = role === 'device' ? root : M.objects[pointer?.ref];
+        const label = object?.symbol || (pointer?.null ? 'NULL' : t('Unresolved'));
+        content += '<details class="role-row"><summary><code>' + role + '</code> <span>' + esc(label) +
+          '</span></summary>' + (object ? inspect(object) : '<p class="empty">' + esc(pointer?.null ? 'NULL' : t('No resolved object')) + '</p>') + '</details>';
+      }
+      const other = (device.objects || []).filter(name => name !== device.symbol &&
+        !['config', 'data', 'api'].some(role => fields[role]?.ref === name));
+      if (other.length) content += '<details class="role-row"><summary>' + esc(t('Other references')) + '</summary><ul class="source-list">' +
+        other.map(name => '<li>' + link(name) + '</li>').join('') + '</ul></details>';
+    } else content += '<p class="empty">' + esc(t('No linked device object in this ELF.')) + '</p>';
+    content += '</details>';
+  }
+  return content;
+}
+
+const roles = ['config', 'data', 'device', 'api'];
+
+function viewButton(id, label, active) {
+  return '<button data-tab="' + id + '" aria-pressed="' + active + '" class="' +
+    (active ? 'active' : '') + '">' + esc(label) + '</button>';
 }
 
 function renderDetail() {
   const unmapped = topology.unmapped.find(device => device.id === unmappedSelection);
-  const node = topology.nodes.get(selected);
+  const node = unmapped ? undefined : topology.nodes.get(selected);
   const device = unmapped || node?.device;
-  if (!node && !device) {
-    $('main').innerHTML = isDts ? '<h2>' + esc(M.selected_path) + t("</h2><p>Node absent from saved build DTS. Check the selected build and snapshot.</p>") : t("<h2>All macro output</h2>") + macroPreview();
-    return;
-  }
   const instantiated = device?.state === 'instantiated';
-  const tabs = isDts ? ['node', 'dts', 'compiled', ...(instantiated ? ['config', 'data', 'device', 'api'] : [])] :
-    instantiated ? ['macro', 'dts', 'compiled', 'config', 'data', 'device', 'api'] : ['macro', 'dts', 'compiled'];
-  if (!tabs.includes(tab)) tab = 'dts';
-  const root = M.objects[device?.symbol];
+  const calls = (M.invocations || []).map((call, index) => ({ call, index })).filter(({ call }) =>
+    device ? (call.devices || []).includes(device.id) : !node);
+  const primary = [];
+  if (!isDts) primary.push(['macro', t('Macro expansion')]);
+  if (isDts && node) primary.push(['node', t('Node overview')]);
+  if (node) primary.push(['dts', 'DTS']);
+  if (node || device) primary.push(['compiled', t('C objects')]);
+  const roleTab = instantiated && roles.includes(tab);
+  if (!roleTab && !primary.some(([id]) => id === tab)) tab = primary[0]?.[0];
+  const nextKey = JSON.stringify([node?.path || device?.id, tab]);
+  if (nextKey === readingKey) return;
+  rememberReadingPosition();
+  readingKey = nextKey;
+  const objectsActive = tab === 'compiled' || roleTab;
+  const path = node?.path || device?.id || M.selected_path;
+  $('subject-path').textContent = path || displayPath(M.selection.file || '');
+  $('subject').textContent = tab === 'macro'
+    ? (calls.length === 1 ? callTitle(calls[0].call) : M.selection.macro?.name)
+    : node?.device?.node?.labels?.join(', ') || node?.name || device?.symbol || path;
+  $('node-state').textContent = node || device ? stateName(device) : '';
+  const tabs = primary.map(([id, label]) => viewButton(id, label,
+    id === 'compiled' ? objectsActive : tab === id)).join('');
+  let content = tabs ? '<div class="tabs">' + tabs + '</div>' : '';
+  if (objectsActive && instantiated) {
+    content += '<div class="object-tabs">' + viewButton('compiled', t('Overview'), tab === 'compiled') +
+      roles.map(role => viewButton(role, role, tab === role)).join('') + '</div>';
+  }
+  const root = M.objects?.[device?.symbol];
   const fields = root?.value?.fields || {};
-  let content = tab === 'node' && node ? dtsDetails(node) + compiledStructure(node) :
-    tab === 'compiled' && node ? compiledStructure(node) : tab === 'macro' ? macroPreview(device) : tab === 'dts' && node ? dtsDetails(node) : tab === 'device' ? inspect(root) :
-    fields[tab]?.null ? '<p class="empty">' + esc(tab) + t(" = NULL (saved null reference)</p>") :
-    inspect(M.objects[fields[tab]?.ref]);
-  if (!instantiated && device) content += t("<p class=\"meta\">No device in this ELF; this does not establish behavior or explain its absence.</p>");
-  $('main').innerHTML = '<h2>' + esc(node?.path || device.id) + '</h2><p class="meta">' +
-    stateName(device) + (node?.related ? t(" · Macro match") : t(" · DTS context")) + '</p>' +
-    '<div class="tabs">' + tabs.map(t => '<button data-tab="' + t + '" class="' +
-      (tab === t ? 'active' : '') + '">' + t + '</button>').join('') + '</div>' + content +
-    (device ? comparison(device) : '') + '<div class="inspection" id="object-detail"></div>';
+  if (tab === 'macro') content += macroPreview(calls, device);
+  else if (tab === 'node') content += dtsDetails(node) + compiledStructure(node);
+  else if (tab === 'dts') content += dtsDetails(node);
+  else if (tab === 'compiled') content += node ? compiledStructure(node) : inspect(root);
+  else if (tab === 'device') content += inspect(root);
+  else if (roleTab) content += fields[tab]?.null ? '<p class="empty">' + esc(tab) +
+    t(" = NULL (saved null reference)</p>") : inspect(M.objects[fields[tab]?.ref]);
+  else content += '<p class="empty">' + esc(t('Node absent from saved build DTS. Check the selected build and snapshot.')) + '</p>';
+  if (device && !instantiated && tab === 'macro') content += '<p class="meta">' + esc(t('No linked device object in this ELF.')) + '</p>';
+  if (device) content += comparison(device);
+  $('main').innerHTML = content;
+  $('object-detail').innerHTML = '';
+  const saved = readingPositions.get(readingKey);
+  if (saved) document.querySelectorAll('#main details').forEach((item, i) => { item.open = saved.open[i]; });
+  $('detail-pane').scrollTop = saved?.top || 0;
   if (sourceSelection) focusSource(sourceSelection, false);
 }
 
@@ -381,7 +525,7 @@ function focusSource(selection, scroll = true) {
     for (let parent = target.parentElement; parent; parent = parent.parentElement) {
       if (parent.tagName === 'DETAILS') parent.open = true;
     }
-    target.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    target.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
   }
   return matched.length;
 }
@@ -407,7 +551,21 @@ document.addEventListener('click', event => {
   }
   const button = event.target.closest('button');
   if (!button) return;
-  if (button.dataset.overview !== undefined) {
+  if (button.id === 'tree-toggle') {
+    button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+  } else if (button.dataset.rawCall !== undefined) {
+    const call = M.invocations[Number(button.dataset.rawCall)];
+    const code = $(button.getAttribute('aria-controls'));
+    const raw = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', String(raw));
+    if (raw) {
+      rawCalls.add(Number(button.dataset.rawCall));
+      code.textContent = call.expanded;
+    } else {
+      rawCalls.delete(Number(button.dataset.rawCall));
+      code.innerHTML = expansionMarkup(call.expanded);
+    }
+  } else if (button.dataset.overview !== undefined) {
     selected = undefined; unmappedSelection = undefined; tab = 'macro'; renderTree(); renderDetail();
   } else if (button.dataset.nodeObject) {
     selected = button.dataset.nodeObject; tab = button.dataset.role; unmappedSelection = undefined;
@@ -423,13 +581,21 @@ document.addEventListener('click', event => {
     if (scope === 'related' && !topology.visible.has(selected)) selected = M.devices[0]?.node?.path || topology.root?.path;
     renderTree(); renderDetail();
   } else if (button.dataset.tab) {
-    tab = button.dataset.tab; renderDetail();
+    const nextTab = button.dataset.tab;
+    tab = nextTab;
+    renderDetail();
+    // The selected button was recreated. Keep keyboard navigation in the same group.
+    const group = button.parentElement?.className;
+    if (group === 'tabs' || group === 'object-tabs') {
+      document.querySelector('.' + group + ' [data-tab="' + nextTab + '"]')?.focus({ preventScroll: true });
+    }
   } else if (button.dataset.unmapped) {
     selected = undefined; unmappedSelection = button.dataset.unmapped; tab = 'device'; renderDetail();
   } else if (button.dataset.object) {
     const object = M.objects[button.dataset.object];
     if (object) {
       $('object-detail').innerHTML = inspect(object);
+      $('object-detail').focus?.({ preventScroll: true });
       $('object-detail').scrollIntoView?.({ block: 'start', behavior: 'auto' });
     }
   } else if (button.dataset.source) {
@@ -453,7 +619,21 @@ function renderFreshness() {
   else if (freshness.build_graph_state && freshness.build_graph_state !== 'elf_target_completed') {
     notes.push(t("Latest build has not published a snapshot; it may be running or failed. Showing the previous result."));
   }
-  $('freshness').textContent = notes.join(' ');
+  const correspondence = freshness.build_source_correspondence || M.build.source_correspondence;
+  const recorded = ['recorded_success_observed_inputs_match', 'recorded_build_graph_observed_inputs_match'].includes(correspondence);
+  const status = [];
+  if (editorInputsChanged) status.push(t('Source edited'));
+  if (freshness.status === 'stale') status.push(t('Stale snapshot'));
+  if (verificationError) status.push(verificationError);
+  if (freshness.latest_build_attempt || (freshness.build_graph_state && freshness.build_graph_state !== 'elf_target_completed')) {
+    status.push(t('Showing the previous build'));
+  }
+  if (!recorded) status.push(t('Source and build correspondence unverified'));
+  const summary = $('evidence-status');
+  const value = status.join(' · ') || t('Saved ELF');
+  if (summary.textContent !== value) summary.textContent = value;
+  summary.className = 'evidence-status' + (status.length ? ' attention' : '');
+  $('freshness').textContent = [...notes, verificationError].filter(Boolean).join(' ');
 }
 window.addEventListener('message', event => {
   const value = event.data;
@@ -464,6 +644,7 @@ window.addEventListener('message', event => {
   }
   if (value.type === 'freshness') {
     freshness = value.status;
+    verificationError = '';
     // Only the host can recheck live buffers. Legacy/disk-only messages keep the warning.
     if (typeof value.editor_inputs_changed === 'boolean') editorInputsChanged = value.editor_inputs_changed;
     renderFreshness();
@@ -472,7 +653,10 @@ window.addEventListener('message', event => {
     editorInputsChanged = value.dirty !== false;
     renderFreshness();
   }
-  if (value.type === 'status-error') $('freshness').textContent = value.text;
+  if (value.type === 'status-error') {
+    verificationError = value.text;
+    renderFreshness();
+  }
 });
 
 renderTree(); renderDetail();

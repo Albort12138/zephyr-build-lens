@@ -17,11 +17,11 @@ test('renders an editor-native selection inspector without a server or iframe', 
   const output = renderPanel(model, 'test-nonce');
   assert.ok(output.includes('MAKE_DEVICE'));
   assert.ok(output.includes('acquireVsCodeApi()'));
-  assert.ok(output.includes("['macro', 'dts', 'compiled', 'config', 'data', 'device', 'api']"));
+  assert.ok(output.indexOf('id="evidence-status"') < output.indexOf('<details class="build-evidence">'));
   assert.ok(!output.includes('<iframe'));
   assert.ok(!output.includes('http://'));
   assert.ok(output.includes("default-src 'none'"));
-  assert.ok(output.includes('No baseline'));
+  assert.ok(output.includes('Build evidence'));
 });
 
 test('source and compiler output cannot inject script elements', () => {
@@ -69,7 +69,7 @@ test('DTS selection opens merged subtree, C objects and references in one overvi
   const root = { id: '/soc/rail', symbol: '__device_1', state: 'instantiated',
     objects: ['__device_1', 'cfg', 'data', 'descriptor'],
     node: { path: '/soc/rail', labels: ['rail'], sources: [],
-      properties: { voltage: 'voltage = < 0xc3500 >;', supply: 'supply = < &input >;' },
+      properties: { voltage: 'voltage = < 0xc3500 >;', supply: 'supply = < &input >;', 'active-low': 'active-low;' },
       property_details: { voltage: { source: { path: '/board.overlay', line: 15 } },
         supply: { references: [{ token: '&input', path: '/input' }] } } } };
   const disabled = { id: '/soc/rail/off', symbol: null, state: 'disabled_in_built_dts',
@@ -99,6 +99,10 @@ test('DTS selection opens merged subtree, C objects and references in one overvi
   vm.runInContext(output.match(/<script nonce="test-nonce">([\s\S]*?)<\/script>/)[1], context);
   assert.equal(messages[0].activeTab, 'node');
   const content = elements.get('main').innerHTML;
+  assert.ok(content.indexOf('Final properties') < content.indexOf('Merged DTS subtree'));
+  assert.match(content, /class="property-value">&lt; 0xc3500 &gt;<\/code>/);
+  assert.match(content, /class="property-value">Present<\/code>/);
+  assert.match(content, /voltage = &lt; 0xc3500 &gt;;/);
   for (const value of ['0xc3500', '0x000c3500', '/board.overlay:15', 'disabled', 'descriptor',
     'data-node="/input"', 'C objects for this node', 'Other references']) assert.ok(content.includes(value), value);
   assert.ok(!vm.runInContext("subtreeText('/soc/rail')", context).includes('input {'));
@@ -116,11 +120,12 @@ test('snapshot identity remains accessible in collapsed build details', () => {
 });
 
 
-test('Quick Look keeps snapshot identity accessible in a compact header', () => {
+test('Quick Look keeps board visible and snapshot identity accessible in Build evidence', () => {
   const output = renderPanel({ ...model, presentation: 'quickLook',
     snapshot_path: '/build/review/snapshot.json' }, 'nonce');
   assert.ok(output.includes('Close (Escape)'));
-  assert.ok(output.includes('<details><summary>Build · snapshot.json'));
+  assert.match(output, /class="board"[^>]*>fixture<\/code>/);
+  assert.ok(output.includes('<span>/build/review/snapshot.json</span>'));
   assert.ok(output.includes('data-close-preview'));
   assert.ok(output.includes("default-src 'none'"));
 });
@@ -141,6 +146,7 @@ test('Details keeps editor edits visible through disk-only checks and clears the
   receive({ data: { type: 'dirty-source' } });
   receive({ data: { type: 'freshness', status: { status: 'unchanged_since_extraction' } } });
   assert.match(elements.get('freshness').textContent, /Source edited/);
+  assert.match(elements.get('evidence-status').textContent, /Source edited.*correspondence unverified/);
   receive({ data: { type: 'freshness', editor_inputs_changed: false,
     status: { status: 'unchanged_since_extraction', build_graph_state: 'started_or_unfinished' } } });
   assert.match(elements.get('freshness').textContent, /running or failed/);
@@ -152,4 +158,11 @@ test('Details keeps editor edits visible through disk-only checks and clears the
   receive({ data: { type: 'freshness', status: { status: 'unchanged_since_extraction',
     latest_build_attempt: 'failed; displayed artifact does not represent current changes' } } });
   assert.match(elements.get('freshness').textContent, /failed/);
+  assert.match(elements.get('evidence-status').textContent, /previous build/);
+  receive({ data: { type: 'status-error', text: 'Cannot verify snapshot.' } });
+  receive({ data: { type: 'dirty-source', dirty: true } });
+  assert.match(elements.get('evidence-status').textContent, /Source edited.*Cannot verify/);
+  receive({ data: { type: 'freshness', editor_inputs_changed: false, status: { status: 'stale' } } });
+  assert.match(elements.get('evidence-status').textContent, /Stale snapshot.*correspondence unverified/);
+  assert.doesNotMatch(elements.get('evidence-status').textContent, /Cannot verify|Source edited/);
 });

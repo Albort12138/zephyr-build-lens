@@ -95,7 +95,24 @@ test('hover separates DTS containment from typed object references and preserves
 });
 
 test('ELF pointer arrays render references rather than an empty unknown object', () => {
-  assert.match(fields({ kind: 'array', items: [{ kind: 'pointer', ref: '__device_dts_ord_1' }] }, []), /&__device_dts_ord_1/);
+  assert.match(fields({ kind: 'array', items: [{ kind: 'pointer', ref: '__device_dts_ord_1' }] }), /&__device_dts_ord_1/);
+});
+
+test('native hover leads with the invocation, evidence state and Details in both locales', () => {
+  const model = fixture();
+  model.freshness.build_graph_state = 'started_or_unfinished';
+  model.editor_inputs_changed = true;
+  for (const [locale, state, action, signed] of [
+    ['en', 'Showing the previous build', 'Details', 'signed'],
+    ['zh-cn', '显示上一次构建的快照', '详情', '有符号'],
+  ]) {
+    const markdown = renderBuildHover(model, 'token', locale);
+    assert.ok(markdown.startsWith('**PARENT\\_DEFINE\\(0\\)**'));
+    const details = markdown.indexOf('[' + action + '](command:devicePreview.openDetails');
+    assert.ok(markdown.indexOf(state) > 0 && details > markdown.indexOf(state));
+    assert.ok(markdown.indexOf('0xffffffff (' + signed + ' -1)') > details);
+    assert.ok(markdown.indexOf('0xffffffff') < markdown.indexOf('obj  config_0'));
+  }
 });
 
 test('untrusted snapshot text and code cannot introduce executable command links', () => {
