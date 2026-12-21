@@ -12,7 +12,7 @@ function shortSymbol(symbol, limit = 68) {
 // Render the saved typed object graph with explicit cycle/depth/line limits. The
 // seen set follows the current recursion path; shared objects may be shown elsewhere.
 // This bounded text view prevents a parent/device reference cycle from flooding Hover.
-function objectTree(model, symbol, t = value => value, { maxLines = 80, maxDepth = 5 } = {}) {
+function objectTree(model, symbol, t = value => value, { maxLines = 80, maxDepth = 5, showDependencies = true } = {}) {
   const graph = model.objects || {};
   const devices = model.all_devices || model.devices || [];
   const lines = [];
@@ -42,7 +42,7 @@ function objectTree(model, symbol, t = value => value, { maxLines = 80, maxDepth
       if (devices.some(device => device.symbol === ref)) target = undefined;
       if (seen.has(ref)) { result += ` (${t('shared reference')})`; target = undefined; }
     } else if (value.value_hex !== undefined) {
-      result += ' = ' + value.value_hex + (value.signed_value !== undefined ? ` (signed ${value.signed_value})` : '');
+      result += ' = ' + value.value_hex + (value.signed_value !== undefined ? ` (${t('signed')} ${value.signed_value})` : '');
     } else if (value.value !== undefined) result += ' = ' + JSON.stringify(value.value);
     else if (value.kind === 'pointer' || value.kind === 'function') result += ' = ' + (value.address || '?');
     if (!value.fields && !value.items && !value.null && !value.ref && !value.symbol && value.value === undefined && value.value_hex === undefined && !['pointer', 'function'].includes(value.kind)) {
@@ -55,6 +55,7 @@ function objectTree(model, symbol, t = value => value, { maxLines = 80, maxDepth
     const actual = target?.value || value;
     const deps = (target || graph[symbol])?.dependencies;
     if ((target || root) && deps?.status === 'resolved') {
+      if (!showDependencies) return;
       const labels = { required: 'Direct Dependencies', injected: 'Injected Dependencies', supported: 'Supported' };
       for (const group of deps.groups) {
         if (!add(next + '├─ ' + t(labels[group.kind]) + ` [${group.items.length}]`)) break;
@@ -105,6 +106,7 @@ function relatedDtsTree(model, t = value => value) {
     if (entry) entry.device = device;
     else if (path === '/') entries.set('/', { path: '/', name: '/', children: [], device });
   }
+  if (!entries.size) return t('No DTS mapping');
   for (const entry of entries.values()) {
     if (!entry.device) entry.device = (model.all_devices || []).find(device => device.node?.path === entry.path);
   }

@@ -61,7 +61,7 @@ test('dependency groups have distinct highlights, exact magic values and real de
     assert.ok(html.includes(text), text);
   }
   view.click({ depsNode: '/clock' });
-  assert.ok(view.elements.get('main').innerHTML.startsWith('<h2>/clock</h2>'));
+  assert.equal(view.elements.get('subject-path').textContent, '/clock');
   assert.equal(vm.runInContext('tab', view.context), 'dts');
   view.click({ object: 'deps' });
   assert.ok(view.elements.get('object-detail').innerHTML.includes('deps-supported'));

@@ -3,6 +3,15 @@
 
 # Changelog
 
+## 26.1.1
+
+- Read a macro invocation and its saved ELF fields together in Details. Switch between formatted
+  C and the original expansion in place. The source and build status stays under the title.
+- Inspect final DTS assignments next to their source links. Browse C objects by role and follow
+  grouped device dependencies from the editor, floating inspector or macOS Quick Look.
+- Open Details from the top of a native hover. Filter builds by board, application or path.
+  English and Simplified Chinese share the same layouts, including narrow editor groups.
+
 ## 26.1.0
 
 - Read current-source macro expansions as indented C in Details. Use Compiler evidence →

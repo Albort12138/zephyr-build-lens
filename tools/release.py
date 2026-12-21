@@ -98,7 +98,8 @@ def payloads(root, directory, current, publisher=None, repository=None):
         for name, data in runtime.items():
             if archive.read("extension/core/zephyr_build_lens/" + name) != data:
                 raise ValueError("VSIX core differs from source: " + name)
-        for path in (root / "extensions/vscode/src").glob("*.js"):
+        adapter = root / "extensions/vscode/src"
+        for path in [*adapter.glob("*.js"), *adapter.glob("*.css")]:
             if archive.read("extension/src/" + path.name) != path.read_bytes():
                 raise ValueError("VSIX adapter differs from source: " + path.name)
     with zipfile.ZipFile(wheel) as archive:

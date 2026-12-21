@@ -22,16 +22,36 @@ async function fixture(t) {
   return { root, source, entry, write };
 }
 
-function harness(fixture) {
+function harness(fixture, language) {
   const state = new Map([['buildIntegrations', [{ source: fixture.source, workspace: fixture.root }]]]);
   const context = { subscriptions: [], workspaceState: { get: key => state.get(key), update: async (key, value) => state.set(key, value) } };
   const commands = new Map();
-  const vscode = { env: {}, workspace: { getWorkspaceFolder: () => ({ uri: { fsPath: fixture.source } }) },
+  const picks = [], notices = [];
+  const vscode = { env: { language }, workspace: { getWorkspaceFolder: () => ({ uri: { fsPath: fixture.source } }) },
     commands: { registerCommand(name, callback) { commands.set(name, callback); return { dispose() {} }; } },
-    window: { showQuickPick: async values => values[1] }, };
+    window: { activeTextEditor: { document: { uri: { fsPath: fixture.source } } },
+      showQuickPick: async (values, options) => { picks.push({ values, options }); return values[1]; },
+      showInformationMessage: message => notices.push(message) } };
   const discover = registerBuildIntegration({ vscode, context });
-  return { discover, state, commands };
+  return { discover, state, commands, picks, notices };
 }
+
+test('the native build picker exposes the full path and explains an empty index in Chinese', async t => {
+  const f = await fixture(t);
+  const h = harness(f, 'zh-cn');
+  const choose = h.commands.get('devicePreview.useIntegratedBuild');
+  await choose();
+  const { values, options } = h.picks[0];
+  assert.equal(values[0].label, f.entry.board);
+  assert.equal(values[0].description, '未提交的修改');
+  assert.equal(values[0].detail, f.entry.build_directory);
+  assert.equal(options.matchOnDetail, true);
+  assert.match(options.placeHolder, /构建路径/);
+  await f.write({});
+  await choose();
+  assert.equal(h.picks.length, 1);
+  assert.match(h.notices[0], /还没有集成的构建/);
+});
 
 test('workspace index is filtered by source and reread after an Agent build', async t => {
   const f = await fixture(t);

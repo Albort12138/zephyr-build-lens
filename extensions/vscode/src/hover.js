@@ -16,7 +16,7 @@ function macroNameAt(document, position) {
   if (!match) return;
   const start = line.indexOf(match[1], line.indexOf('define') + 6);
   return position.character >= start && position.character <= start + match[1].length
-    ? { start, end: start + match[1].length } : undefined;
+    ? { name: match[1], start, end: start + match[1].length } : undefined;
 }
 
 // A Hover is Markdown supplied to VS Code, not our HTML page. Retained requests have
@@ -87,7 +87,8 @@ function registerBuildHover({ vscode, context, query, output, readSnapshot, open
       : new vscode.Range(position.line, name?.start ?? position.character,
         position.line, name?.end ?? position.character);
     const value = record.loading
-      ? '**Zephyr Build Lens**\n\n' + t('Resolving build output…') + '\n\n[' + t('Cancel') + '](command:devicePreview.dismissBuildHover)'
+      ? '**' + text(name?.name || t('Resolving build output…')) + '**  \nZephyr Build Lens\n\n' +
+        (name?.name ? t('Resolving build output…') + ' · ' : '') + '[' + t('Cancel') + '](command:devicePreview.dismissBuildHover)'
       : renderBuildHover(record.model, token, vscode.env?.language);
     const hover = new vscode.Hover(message(value), range);
     lastHover = { token, model: record.model, document, loading: !!record.loading, contents: hover.contents, range, focused: false };
@@ -154,7 +155,8 @@ function registerBuildHover({ vscode, context, query, output, readSnapshot, open
         generationMatches: observedGeneration === generation, documentClosed: !!document.isClosed,
         sourceUnchanged: documentHash(document) === hash });
       if (cancellation.isCancellationRequested || observedGeneration !== generation || document.isClosed || documentHash(document) !== hash) return;
-      if (!result) return new vscode.Hover(message('**Zephyr Build Lens**\n\n[' + t('Choose a build snapshot') + '](command:devicePreview.selectSnapshot) · ' + t('No build is started.')));
+      if (!result) return new vscode.Hover(message('**' + text(t('No snapshot selected')) + '**  \nZephyr Build Lens\n\n[' +
+        t('Choose a build snapshot') + '](command:devicePreview.selectSnapshot)'));
       log('hover.result', document, { line: position.line + 1, snapshot: result.snapshotPath,
         devices: result.model.devices.length, invocations: result.model.invocations?.length });
       return hoverFor(retain(result, document, selection, editor), position);
@@ -162,7 +164,7 @@ function registerBuildHover({ vscode, context, query, output, readSnapshot, open
       if (cancellation.isCancellationRequested || observedGeneration !== generation) return;
       log('hover.failed', document, { line: position.line + 1, error: error.message });
       output.appendLine(error.stderr || error.message);
-      return new vscode.Hover(message('**Zephyr Build Lens** · ' + t('Cannot resolve selection') + '\n\n' + text(error.stderr || error.message)));
+      return new vscode.Hover(message('**' + t('Cannot resolve selection') + '**  \nZephyr Build Lens\n\n' + text(error.stderr || error.message)));
     }
   }
   const selectors = [

@@ -53,10 +53,17 @@ function registerBuildIntegration({ vscode, context, exec, corePath, output, cho
   }
 
   async function pickBuild(candidates) {
+    if (!candidates.length) {
+      vscode.window.showInformationMessage(t('No integrated builds for this workspace. Choose a snapshot or connect a build.'));
+      return;
+    }
     const picked = await vscode.window.showQuickPick(candidates.map(entry => ({
-      label: `${entry.board} · ${path.basename(entry.application || '')}`,
-      description: entry.build_directory, detail: `${entry.scope} · ${entry.created_at}`, entry,
-    })), { title: t('Choose the build to inspect'), matchOnDescription: true });
+      label: entry.board || t('Board not recorded'),
+      description: [path.basename(entry.application || ''), entry.scope === 'uncommitted' ? t('Uncommitted changes') : entry.scope,
+        entry.created_at].filter(Boolean).join(' · '),
+      detail: entry.build_directory, entry,
+    })), { title: t('Choose the build to inspect'), placeHolder: t('Filter by board, application or build path'),
+      matchOnDescription: true, matchOnDetail: true });
     if (picked) {
       await context.workspaceState.update('integratedBuild', picked.entry.build_directory);
       return picked.entry.snapshot;
@@ -91,9 +98,9 @@ function registerBuildIntegration({ vscode, context, exec, corePath, output, cho
     let build = options.buildDirectory;
     if (action === 'enable' && build === undefined) {
       const selected = await vscode.window.showQuickPick([
-        { label: t('Connect an existing build'), existing: true },
-        { label: t('Enable for future builds'), existing: false },
-      ], { title: t('Build integration · workspace: {0} · review: uncommitted', workspace) });
+        { label: t('Connect an existing build'), description: t('Select a directory with CMakeCache.txt'), existing: true },
+        { label: t('Enable for future builds'), description: t('Create a snapshot on the next build'), existing: false },
+      ], { title: t('Build integration'), placeHolder: t('Uncommitted changes · {0}', workspace) });
       if (!selected) return;
       if (selected.existing) {
         const picked = await vscode.window.showOpenDialog({ canSelectMany: false, canSelectFiles: false,

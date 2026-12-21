@@ -100,10 +100,12 @@ function createSelectionQuery({ vscode, context, exec, corePath, readSnapshot, c
         const isDts = ['.dts', '.dtsi', '.overlay'].includes(path.extname(document.uri.fsPath).toLowerCase());
         if (!interactive || !isDts || !/node-path|Cannot resolve|several DTS nodes/.test(error.stderr || error.message)) throw error;
         const nodes = snapshot.devices.filter(device => device.node).map(device => ({
-          label: device.node.path, description: (device.node.labels || []).join(', ') + ' · ' + device.state,
+          label: device.node.path, description: (device.node.labels || []).join(', '),
+          detail: t({ instantiated: 'Instantiated', disabled_in_built_dts: 'Disabled · not instantiated',
+            not_instantiated_in_elf: 'No device object' }[device.state] || device.state || 'Not recorded'),
         }));
         const chosen = await vscode.window.showQuickPick(nodes, {
-          title: t('Choose the saved DTS node for this ambiguous selection'), matchOnDescription: true,
+          title: t('Choose a Devicetree node'), placeHolder: t('Filter by saved path or node label'), matchOnDescription: true,
         });
         return chosen ? run([...args, '--node-path', chosen.label]) : undefined;
       }

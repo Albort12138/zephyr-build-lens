@@ -43,12 +43,14 @@ Other extensions' native hovers are still controlled by VS Code.
 
 ## Reading a macro expansion
 
-In **Details → Macro**, open **Current-source compiler expansion** for an indented view
-of each invocation. Functions, declarations and nested initializers use separate lines.
-Short expressions stay together. Incomplete or unusually large fragments may appear unchanged.
+The **Macro expansion** view opens each invocation as formatted C. A source link points to the
+call site. **Full expansion** switches the same code block to the original token text for copying.
+Click it again for the formatted view. Declarations and source fragments are available in compiler order.
 
-To copy the original space-separated token text, open **Compiler evidence → Full expansion**
-for the corresponding source line. Both views use the same current-source preprocessing result.
+**Saved ELF** shows the recorded initializer field, or an emitted object belonging to the selected
+device (its config when available). The status under the title identifies stale or unverified
+associations. Use **C objects** for the device, config, data and API views. **Build evidence**
+contains the snapshot identity, diagnostics and original compiler records.
 
 ## Inspect response stages
 
@@ -76,9 +78,8 @@ and snapshots can be reused without rebuilding or rewriting their paths.
 ## Independent Details scrolling
 
 The Devicetree and details panes scroll independently. The tree heading and scope
-buttons stay visible while browsing nodes. Narrow windows stack the two panes and
-retain separate scrolling. Expanded build metadata has its own bounded area, and
-compiler evidence stays reachable in the details pane.
+buttons stay visible while browsing nodes. Narrow windows put the tree behind a **Devicetree**
+disclosure above the reading pane. Long code lines and wide field tables scroll locally.
 
 ## Windows macro tracing
 
@@ -88,11 +89,11 @@ returns in directives-only output; these previously shifted macro definition lin
 and caused Inspect to report zero invocations. Token equality checks remain required.
 Existing snapshots can be reused; this correction does not require a rebuild.
 
-## One installer, three desktop platforms (26.1.0)
+## One installer, three desktop platforms (26.1.1)
 
-Install `zephyr-build-lens-26.1.0-universal.vsix` on Windows, Linux or macOS. The VSIX has no
+Install `zephyr-build-lens-26.1.1-universal.vsix` on Windows, Linux or macOS. The VSIX has no
 TargetPlatform restriction. Hover, DTS/object inspection, language selection and full details share
-one implementation. The bundled Python core is 26.1.0; snapshot schema remains version 1.
+one implementation. The bundled Python core is 26.1.1; snapshot schema remains version 1.
 
 - `auto`: VS Code floating details, with an adjacent-editor fallback on hosts without that command.
 - `quickLook`: opt-in local macOS 13+ panel, with both Intel and Apple Silicon code in the same VSIX.
@@ -136,7 +137,9 @@ manifest platform restrictions. A prebuilt universal helper can also be supplied
    prevents a late result from reopening at another cursor. Passive Hover keeps its normal behavior.
    The hover groups emitted declarations by invocation, preserving function/object order. DTS
    labels and paths identify the corresponding devices. Actual fields use hexadecimal values.
-   The first macro invocation are shown; use **Details** for remaining instances and evidence.
+   The first macro invocation and a short saved-object outline appear in Hover. Open **Details**
+   at the top for all invocations, fields and source evidence. The Devicetree outline shows
+   containment separately from C pointer relationships.
 5. **Keep open** focuses the existing native hover. It preserves the existing anchor and does
    not open another view. It is a focus operation, not a permanent pin: native VS Code may still
    dismiss the hover on scrolling, clicking source or leaving the editor. Escape dismisses it.
@@ -253,7 +256,7 @@ A later edit invalidates that mapping; refresh Preview to analyze the new source
 source mapping is enabled only when injected markers leave compiler output tokens unchanged.
 Reduced-motion preferences disable the pulse animation. Field-level causal attribution is not inferred.
 
-The visible build card includes snapshot path, snapshot generation time, application/sample, board,
+The Build evidence section includes snapshot path, snapshot generation time, application/sample, board,
 build directory and recorded build completion time. Missing times stay missing; ELF file time is
 labelled as filesystem metadata. Details include config/toolchain, command, Git, ELF hashes and Python.
 For old snapshots, application/toolchain metadata is supplemented only from an unchanged CMake cache
@@ -270,10 +273,10 @@ back to an adjacent editor when the host has no floating-window command. The opt
 `devicePreview.presentation: quickLook` on a local macOS workspace opens a compact AppKit `NSPanel`
 containing a WebKit renderer. It creates no VS Code editor tab or
 split group. Opening it keeps keyboard focus in the source until you click the panel. Repeat Preview replaces the contents of the same panel. Source selections continue
-to highlight confirmed associations. Snapshot, board and snapshot time remain in the compact build
-header; expand it for the full sample/application, paths, configuration and evidence details.
+to highlight confirmed associations. The toolbar identifies the board. Expand **Build evidence**
+for the snapshot, timestamps, sample/application, paths and configuration.
 
-Press Escape with focus in the preview or source editor, click **关闭预览 ×**, or run
+Press Escape with focus in the preview or source editor, click **×** in the toolbar, or run
 **Zephyr Build Lens: Close Preview** to dismiss it. Escape in the source editor yields to suggestions
 and snippet mode. The diff selection and scroll position stay in place. Move/resize the panel using
 its native title bar/frame. It stays above ordinary windows while reviewing and can be closed
@@ -363,7 +366,7 @@ dependencies show only the image initializer. Hover keeps the group labels and t
 Details provides the full highlighted view. Re-extract an existing build to add this evidence
 to an older snapshot; no firmware rebuild is required.
 
-The test package is **Zephyr Build Lens 26.1.0** with extension ID
+The test package is **Zephyr Build Lens 26.1.1** with extension ID
 `build-lens-local.zephyr-build-lens`. Before installing it, uninstall the old
 `device-preview-local.zephyr-device-preview` package to avoid duplicate commands.
 The renamed extension may need its build snapshot selected once. Existing snapshot files
@@ -385,8 +388,8 @@ VS Code's `package.nls` mechanism. Unsupported locales fall back to English. Sou
 DTS paths, raw metadata and unknown external diagnostics are not translated. Restart/reload after
 changing the VS Code display language. No separate language setting is introduced.
 
-The full inspector uses theme colors, thin dividers and collapsed build/evidence sections. It keeps
-keyboard focus outlines and reduced-motion support. Native Quick Look falls back to the public
+The full inspector follows the editor theme. Build evidence is collapsed, with the current evidence
+status visible below the selected subject. Navigation retains keyboard focus outlines. Native Quick Look falls back to the public
 active theme's light/dark kind. `assets/icon.svg` is the original mark; `assets/icon.png` is its 256px
 extension-list asset. The icon uses an original faceted Z and inspection lens, with purple/blue colors referenced
 from the Zephyr branding guide. It does not embed the official Zephyr emblem.
